@@ -1,0 +1,470 @@
+{% extends 'base.html' %}
+{% block title %}Scanning {{ scan.domain }} — ShadowHunter{% endblock %}
+{% block breadcrumb %}Scan Progress{% endblock %}
+
+{% block content %}
+
+<!-- Page Header -->
+<div class="page-header">
+  <div>
+    <h1 class="page-title">
+      <i class="bi bi-radar"></i> Scanning {{ scan.domain }}
+    </h1>
+    <p class="page-subtitle">Real-time reconnaissance progress</p>
+  </div>
+  <div class="page-header-actions">
+    <span class="badge-status badge-{{ scan.status }}" id="statusBadge" style="font-size: 0.85rem; padding: 0.4em 1em;">{{ scan.get_status_display }}</span>
+  </div>
+</div>
+
+<div class="row g-4">
+  <!-- Main Scan Card -->
+  <div class="col-lg-8">
+    <!-- Progress Card -->
+    <div class="card-dark mb-4">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <div class="d-flex align-items-center gap-2">
+          <i class="bi bi-activity" style="color: var(--accent);"></i>
+          <span>Scan Progress</span>
+        </div>
+        <span id="progressText" class="text-muted" style="font-size: 0.85rem;">Initializing scan...</span>
+      </div>
+      <div class="card-body text-center">
+        <!-- Progress Bar -->
+        <div class="my-3" style="max-width: 100%;">
+          <div style="background: var(--bg-tertiary); border-radius: 10px; height: 12px; overflow: hidden;">
+            <div id="progressBar" style="background: linear-gradient(90deg, var(--accent), #00d4ff); 
+                 height: 100%; border-radius: 10px; width: 0%; transition: width 0.5s ease;"></div>
+          </div>
+        </div>
+
+        <!-- Scanning Animation -->
+        <div class="scanning-animation my-3" id="scanningAnimation">
+          <div class="scanning-dot"></div>
+          <div class="scanning-dot"></div>
+          <div class="scanning-dot"></div>
+        </div>
+
+        <p id="statusMessage" style="color: var(--accent); font-weight: 500; font-size: 1.1rem;">
+          Scanning {{ scan.domain }}...
+        </p>
+
+        <!-- Stop Scan Button -->
+        <div class="mt-3" id="stopBtnContainer">
+          <button class="btn-stop-scan" id="stopScanBtn" onclick="stopScan()">
+            <span class="stop-icon">■</span> Stop Scan
+          </button>
+          <p class="text-muted mt-2" style="font-size: 0.8rem;">
+            The scan will halt at the next phase checkpoint.
+          </p>
+        </div>
+
+        <!-- View Results Button (hidden until complete) -->
+        <div class="mt-3">
+          <a href="{% url 'scanner:dashboard' scan.id %}" class="btn-accent btn-lg" id="viewResultsBtn" style="display: none;">
+            <i class="bi bi-bar-chart me-1"></i> View Results
+          </a>
+          <button class="btn-accent btn-lg" id="viewResultsBtnDisabled" disabled style="opacity:0.4;">
+            <i class="bi bi-bar-chart me-1"></i> View Results
+          </button>
+          <p class="text-muted mt-2" id="resultsHint" style="font-size: 0.85rem;">
+            Results will be available once the scan completes.
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Log Feed -->
+    <div class="card-dark mb-4">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <div class="d-flex align-items-center gap-2">
+          <i class="bi bi-terminal" style="color: var(--accent);"></i>
+          <span>Scan Log</span>
+        </div>
+        <span id="logCount" class="text-muted" style="font-size: 0.85rem;">0 entries</span>
+      </div>
+      <div class="card-body">
+        <div class="log-terminal" id="logFeed" style="max-height: 400px; overflow-y: auto;">
+          <div class="log-entry log-info">
+            <span class="log-timestamp">[{{ scan.started_at|date:"H:i:s" }}]</span>
+            <span class="log-module">[system]</span>
+            <span class="log-level">[INFO]</span>
+            <span class="log-message">Scan initiated for {{ scan.domain }}. Waiting for modules to start...</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Phase Timeline Sidebar -->
+  <div class="col-lg-4">
+    <div class="card-dark">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <div class="d-flex align-items-center gap-2">
+          <i class="bi bi-list-check" style="color: var(--accent);"></i>
+          <span>Scan Phases</span>
+        </div>
+        <span id="phaseStatus" class="text-muted" style="font-size: 0.85rem;">Phase 1 of 6</span>
+      </div>
+      <div class="card-body">
+        <div class="phase-timeline" id="phaseTimeline">
+          <div class="phase-step phase-active" id="phase-1" data-phase="1">
+            <div class="phase-indicator">
+              <div class="phase-dot"></div>
+              <div class="phase-line"></div>
+            </div>
+            <div class="phase-content">
+              <div class="phase-title">Phase 1 — Initialization</div>
+              <div class="phase-desc">Preparing scan environment and configuring modules.</div>
+            </div>
+          </div>
+          <div class="phase-step phase-pending" id="phase-2" data-phase="2">
+            <div class="phase-indicator">
+              <div class="phase-dot"></div>
+              <div class="phase-line"></div>
+            </div>
+            <div class="phase-content">
+              <div class="phase-title">Phase 2 — Wayback Scanner</div>
+              <div class="phase-desc">Querying Internet Archive for historical API endpoints.</div>
+            </div>
+          </div>
+          <div class="phase-step phase-pending" id="phase-3" data-phase="3">
+            <div class="phase-indicator">
+              <div class="phase-dot"></div>
+              <div class="phase-line"></div>
+            </div>
+            <div class="phase-content">
+              <div class="phase-title">Phase 3 — JS Scraper</div>
+              <div class="phase-desc">Extracting hidden API references from JavaScript files.</div>
+            </div>
+          </div>
+          <div class="phase-step phase-pending" id="phase-4" data-phase="4">
+            <div class="phase-indicator">
+              <div class="phase-dot"></div>
+              <div class="phase-line"></div>
+            </div>
+            <div class="phase-content">
+              <div class="phase-title">Phase 4 — CT Log Scanner</div>
+              <div class="phase-desc">Discovering API subdomains from certificate records.</div>
+            </div>
+          </div>
+          <div class="phase-step phase-pending" id="phase-5" data-phase="5">
+            <div class="phase-indicator">
+              <div class="phase-dot"></div>
+              <div class="phase-line"></div>
+            </div>
+            <div class="phase-content">
+              <div class="phase-title">Phase 5 — Correlation Engine</div>
+              <div class="phase-desc">Cross-referencing findings for high-confidence results.</div>
+            </div>
+          </div>
+          <div class="phase-step phase-pending" id="phase-6" data-phase="6">
+            <div class="phase-indicator">
+              <div class="phase-dot"></div>
+            </div>
+            <div class="phase-content">
+              <div class="phase-title">Phase 6 — Risk Scorer</div>
+              <div class="phase-desc">Calculating context-aware risk scores: Risk = αE + βA + γH + δS + εD.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function() {
+  const scanId = parseInt("{{ scan.id }}", 10);
+  const pollInterval = 3000;
+  let lastLogCount = 0;
+  let isCompleted = false;
+  let currentPhase = 1;
+
+  const logFeed = document.getElementById('logFeed');
+  const progressBar = document.getElementById('progressBar');
+  const progressText = document.getElementById('progressText');
+  const statusBadge = document.getElementById('statusBadge');
+  const statusMessage = document.getElementById('statusMessage');
+  const scanningAnimation = document.getElementById('scanningAnimation');
+  const viewResultsBtn = document.getElementById('viewResultsBtn');
+  const viewResultsBtnDisabled = document.getElementById('viewResultsBtnDisabled');
+  const resultsHint = document.getElementById('resultsHint');
+  const logCount = document.getElementById('logCount');
+  const stopBtnContainer = document.getElementById('stopBtnContainer');
+  const phaseStatus = document.getElementById('phaseStatus');
+
+  const phasePatterns = [
+    { phase: 1, pattern: 'Phase 1' },
+    { phase: 2, pattern: 'Phase 2' },
+    { phase: 3, pattern: 'Phase 3' },
+    { phase: 4, pattern: 'Phase 4' },
+    { phase: 5, pattern: 'Phase 5' },
+    { phase: 6, pattern: 'Phase 6' },
+  ];
+
+  function getLevelIcon(level) {
+    switch(level) {
+      case 'SUCCESS': return '✅';
+      case 'ERROR': return '❌';
+      case 'WARNING': return '⚠️';
+      default: return 'ℹ️';
+    }
+  }
+
+  function updatePhaseDisplay(detectedPhase) {
+    if (detectedPhase <= currentPhase && detectedPhase !== currentPhase) return;
+    currentPhase = detectedPhase;
+    phaseStatus.textContent = `Phase ${currentPhase} of 6`;
+
+    for (let i = 1; i <= 6; i++) {
+      const el = document.getElementById(`phase-${i}`);
+      if (!el) continue;
+      el.classList.remove('phase-active', 'phase-completed', 'phase-pending');
+      if (i < currentPhase) {
+        el.classList.add('phase-completed');
+      } else if (i === currentPhase) {
+        el.classList.add('phase-active');
+      } else {
+        el.classList.add('phase-pending');
+      }
+    }
+  }
+
+  function detectPhaseFromLogs(logs) {
+    for (let i = logs.length - 1; i >= 0; i--) {
+      const msg = logs[i].message;
+      for (let j = phasePatterns.length - 1; j >= 0; j--) {
+        if (msg.includes(phasePatterns[j].pattern)) {
+          updatePhaseDisplay(phasePatterns[j].phase);
+          return;
+        }
+      }
+    }
+  }
+
+  function handleScanEnd(status, data) {
+    isCompleted = true;
+    scanningAnimation.style.display = 'none';
+    stopBtnContainer.style.display = 'none';
+
+    if (status === 'completed' || status === 'completed_with_warnings') {
+      const hasWarn = (status === 'completed_with_warnings');
+      progressBar.style.width = '100%';
+      if (hasWarn) {
+        progressBar.style.background = 'linear-gradient(90deg, #f59e0b, #d97706)';
+      }
+      progressText.textContent = hasWarn ? '100% complete (with warnings)' : '100% complete — Scan finished!';
+      statusMessage.textContent = `Scan completed${hasWarn ? ' with warnings' : ''}! Found ${data.total_apis_found} APIs.`;
+      statusMessage.style.color = hasWarn ? '#f59e0b' : '#00ff88';
+
+      for (let i = 1; i <= 6; i++) {
+        const el = document.getElementById(`phase-${i}`);
+        if (el) {
+          el.classList.remove('phase-active', 'phase-pending');
+          el.classList.add('phase-completed');
+        }
+      }
+      phaseStatus.textContent = 'All phases complete';
+
+      viewResultsBtnDisabled.style.display = 'none';
+      viewResultsBtn.style.display = 'inline-block';
+      resultsHint.textContent = 'Click above to view the full results dashboard.';
+
+      // Show toast notification instead of auto-redirect
+      const toast = document.createElement('div');
+      toast.className = 'scan-complete-toast';
+      toast.innerHTML = `
+        <i class="bi bi-check-circle-fill" style="color: #00ff88; font-size: 1.2rem;"></i>
+        <span>Scan complete! <a href="${viewResultsBtn.href}" style="color: var(--accent); font-weight: 600;">Click to view results →</a></span>
+      `;
+      document.body.appendChild(toast);
+      setTimeout(() => toast.classList.add('toast-visible'), 50);
+
+    } else if (status === 'stopped') {
+      progressBar.style.background = 'linear-gradient(90deg, #f59e0b, #d97706)';
+      progressText.textContent = 'Scan stopped by user.';
+      statusMessage.textContent = 'Scan was stopped. Partial results may be available.';
+      statusMessage.style.color = '#f59e0b';
+      resultsHint.textContent = 'The scan was stopped. You can view partial results or start a new scan.';
+      phaseStatus.textContent = `Stopped at Phase ${currentPhase}`;
+
+      viewResultsBtnDisabled.style.display = 'none';
+      viewResultsBtn.style.display = 'inline-block';
+
+    } else if (status === 'failed') {
+      progressBar.style.background = '#ff4444';
+      progressText.textContent = 'Scan failed.';
+      statusMessage.textContent = 'Scan failed. Check logs for details.';
+      statusMessage.style.color = '#ff4444';
+      resultsHint.textContent = 'The scan encountered errors. You may try scanning again.';
+      phaseStatus.textContent = `Failed at Phase ${currentPhase}`;
+    }
+  }
+
+  function pollScanStatus() {
+    if (isCompleted) return;
+
+    fetch(`{% url 'scanner:scan_status_api' scan.id %}`)
+      .then(response => response.json())
+      .then(data => {
+        progressBar.style.width = data.progress_percent + '%';
+        progressText.textContent = data.progress_percent + '% complete';
+
+        if (data.logs && data.logs.length > lastLogCount) {
+          if (lastLogCount === 0 && data.logs.length > 0) {
+            logFeed.innerHTML = '';
+          }
+
+          for (let i = lastLogCount; i < data.logs.length; i++) {
+            const log = data.logs[i];
+            const entry = document.createElement('div');
+            entry.className = `log-entry log-${log.level.toLowerCase()}`;
+
+            const isPhaseDoc = log.message.startsWith('📖');
+
+            // Build log entry safely using textContent to prevent XSS
+            const timestamp = document.createElement('span');
+            timestamp.className = 'log-timestamp';
+            timestamp.textContent = `[${log.timestamp}]`;
+
+            const module = document.createElement('span');
+            module.className = 'log-module';
+            module.textContent = `[${log.module}]`;
+
+            const level = document.createElement('span');
+            level.className = 'log-level';
+            level.textContent = `[${log.level}]`;
+
+            const message = document.createElement('span');
+            message.className = isPhaseDoc ? 'log-message log-phase-doc' : 'log-message';
+            message.textContent = `${getLevelIcon(log.level)} ${log.message}`;
+
+            entry.appendChild(timestamp);
+            entry.appendChild(document.createTextNode(' '));
+            entry.appendChild(module);
+            entry.appendChild(document.createTextNode(' '));
+            entry.appendChild(level);
+            entry.appendChild(document.createTextNode(' '));
+            entry.appendChild(message);
+
+            entry.style.animation = 'fadeIn 0.3s ease';
+            logFeed.appendChild(entry);
+          }
+
+          lastLogCount = data.logs.length;
+          logCount.textContent = lastLogCount + ' entries';
+          logFeed.scrollTop = logFeed.scrollHeight;
+          detectPhaseFromLogs(data.logs);
+        }
+
+        statusBadge.textContent = data.status.charAt(0).toUpperCase() + data.status.slice(1);
+        statusBadge.className = `badge-status badge-${data.status}`;
+
+        if (data.status === 'completed' || data.status === 'completed_with_warnings' || data.status === 'stopped' || data.status === 'failed') {
+          handleScanEnd(data.status, data);
+        } else {
+          setTimeout(pollScanStatus, pollInterval);
+        }
+      })
+      .catch(error => {
+        console.error('Poll error:', error);
+        setTimeout(pollScanStatus, pollInterval * 2);
+      });
+  }
+
+  pollScanStatus();
+
+  window.stopScan = function() {
+    const btn = document.getElementById('stopScanBtn');
+    
+    if (!btn.dataset.confirmed) {
+      btn.innerHTML = '<span class="stop-icon">⚠</span> Click again to confirm';
+      btn.classList.add('btn-stop-confirm');
+      btn.dataset.confirmed = 'true';
+      
+      setTimeout(() => {
+        if (btn.dataset.confirmed) {
+          btn.innerHTML = '<span class="stop-icon">■</span> Stop Scan';
+          btn.classList.remove('btn-stop-confirm');
+          delete btn.dataset.confirmed;
+        }
+      }, 3000);
+      return;
+    }
+
+    btn.disabled = true;
+    btn.innerHTML = '<span class="stop-icon">⏳</span> Stopping...';
+
+    // Read CSRF token from cookie
+    function getCookie(name) {
+      let cookieValue = null;
+      if (document.cookie && document.cookie !== '') {
+        const cookies = document.cookie.split(';');
+        for (let i = 0; i < cookies.length; i++) {
+          const cookie = cookies[i].trim();
+          if (cookie.substring(0, name.length + 1) === (name + '=')) {
+            cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+            break;
+          }
+        }
+      }
+      return cookieValue;
+    }
+
+    fetch(`{% url 'scanner:stop_scan' scan.id %}`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-CSRFToken': getCookie('csrftoken'),
+      },
+    })
+    .then(response => response.json())
+    .then(data => {
+      if (data.success) {
+        btn.innerHTML = '<span class="stop-icon">✓</span> Stop signal sent';
+      } else {
+        btn.innerHTML = '<span class="stop-icon">■</span> ' + (data.message || 'Could not stop');
+        btn.disabled = false;
+      }
+    })
+    .catch(() => {
+      btn.innerHTML = '<span class="stop-icon">■</span> Stop Scan';
+      btn.disabled = false;
+      delete btn.dataset.confirmed;
+    });
+  };
+})();
+</script>
+
+<style>
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(-5px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.scan-complete-toast {
+  position: fixed;
+  bottom: 30px;
+  right: 30px;
+  background: var(--bg-secondary, #1e1e2e);
+  border: 1px solid var(--accent, #6366f1);
+  border-radius: 12px;
+  padding: 1rem 1.5rem;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  box-shadow: 0 8px 32px rgba(99, 102, 241, 0.25);
+  z-index: 10000;
+  opacity: 0;
+  transform: translateY(20px);
+  transition: opacity 0.4s ease, transform 0.4s ease;
+  color: var(--text-primary, #e2e8f0);
+  font-size: 0.92rem;
+}
+.scan-complete-toast.toast-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+</style>
+
+{% endblock %}

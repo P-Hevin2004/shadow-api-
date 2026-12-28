@@ -1,0 +1,159 @@
+# ==============================================================================
+# ShadowHunter DP2 — Isolated Infrastructure & Development Compose
+# ==============================================================================
+
+name: shadowhunter-dp2
+
+services:
+  # ─── 1. Primary PostgreSQL 16 Database Service ──────────────────────────────
+  db:
+    image: postgres:16-alpine
+    container_name: shadowhunter_dp2_db
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-shadowhunter}
+      POSTGRES_USER: ${POSTGRES_USER:-shadowhunter}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env (copy .env.example to .env)}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      # Bound strictly to loopback on non-colliding host port
+      - "127.0.0.1:${POSTGRES_HOST_PORT:-5433}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-shadowhunter} -d ${POSTGRES_DB:-shadowhunter}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - shadowhunter_dp2_net
+
+  # ─── 2. Redis 7 Asynchronous Message Broker Service ─────────────────────────
+  redis:
+    image: redis:7-alpine
+    container_name: shadowhunter_dp2_redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis_data:/data
+    ports:
+      # Bound strictly to loopback on non-colliding host port
+      - "127.0.0.1:${REDIS_HOST_PORT:-6380}:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+    networks:
+      - shadowhunter_dp2_net
+
+  # ─── 3. Django Web Application Service ──────────────────────────────────────
+  web:
+    image: shadowhunter-dp2-web:2.4
+    pull_policy: never
+    container_name: shadowhunter_dp2_web
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DJANGO_DEBUG: ${DJANGO_DEBUG:-False}
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?Set DJANGO_SECRET_KEY in .env (must not use django-insecure-* prefix)}
+      DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1,web}
+      DB_ENGINE: postgres
+      USE_POSTGRES: "true"
+      POSTGRES_DB: ${POSTGRES_DB:-shadowhunter}
+      POSTGRES_USER: ${POSTGRES_USER:-shadowhunter}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env (copy .env.example to .env)}
+      POSTGRES_HOST: db
+      POSTGRES_PORT: 5432
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
+      REDIS_DB: ${REDIS_DB:-0}
+      PORT: 8000
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL_NAME: ${GEMINI_MODEL_NAME:-gemini-3.1-flash-lite}
+      CERTSPOTTER_API_KEY: ${CERTSPOTTER_API_KEY:-}
+    ports:
+      - "127.0.0.1:${PORT:-8001}:8000"
+    volumes:
+      - media_volume:/app/media
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - shadowhunter_dp2_net
+
+  # ─── 4. Celery Distributed Task Worker Service ──────────────────────────────
+  celery_worker:
+    image: shadowhunter-dp2-web:2.4
+    pull_policy: never
+    container_name: shadowhunter_dp2_celery_worker
+    restart: unless-stopped
+    command: ["celery", "-A", "shadow_hunter", "worker", "-Q", "scans", "--loglevel=info", "--concurrency=2"]
+    stop_grace_period: 30s
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DJANGO_DEBUG: ${DJANGO_DEBUG:-False}
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?Set DJANGO_SECRET_KEY in .env (must not use django-insecure-* prefix)}
+      DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1,web}
+      DB_ENGINE: postgres
+      USE_POSTGRES: "true"
+      POSTGRES_DB: ${POSTGRES_DB:-shadowhunter}
+      POSTGRES_USER: ${POSTGRES_USER:-shadowhunter}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env (copy .env.example to .env)}
+      POSTGRES_HOST: db
+      POSTGRES_PORT: 5432
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
+      REDIS_DB: ${REDIS_DB:-0}
+      CELERY_WORKER_CONCURRENCY: ${CELERY_WORKER_CONCURRENCY:-2}
+      CELERY_TASK_TIME_LIMIT: ${CELERY_TASK_TIME_LIMIT:-660}
+      CELERY_TASK_SOFT_TIME_LIMIT: ${CELERY_TASK_SOFT_TIME_LIMIT:-600}
+      CELERY_TASK_ALWAYS_EAGER: ${CELERY_TASK_ALWAYS_EAGER:-false}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL_NAME: ${GEMINI_MODEL_NAME:-gemini-3.1-flash-lite}
+      CERTSPOTTER_API_KEY: ${CERTSPOTTER_API_KEY:-}
+    healthcheck:
+      test: ["CMD-SHELL", "celery -A shadow_hunter inspect ping -d celery@$$HOSTNAME --timeout=5 >/dev/null 2>&1 || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 25s
+    volumes:
+      - media_volume:/app/media
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - shadowhunter_dp2_net
+
+# ─── Isolated Storage Volumes ────────────────────────────────────────────────
+volumes:
+  postgres_data:
+    name: shadowhunter_dp2_postgres_data
+  redis_data:
+    name: shadowhunter_dp2_redis_data
+  media_volume:
+    name: shadowhunter_dp2_media_data
+  static_volume:
+    name: shadowhunter_dp2_static_data
+
+# ─── Isolated Internal Network ───────────────────────────────────────────────
+networks:
+  shadowhunter_dp2_net:
+    name: shadowhunter_dp2_network
+    driver: bridge
+

@@ -1,0 +1,111 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}Create Account — ShadowHunter{% endblock %}
+
+{% block auth_content %}
+<div class="auth-page">
+  <!-- Animated background elements -->
+  <div class="auth-bg-decoration">
+    <div class="bg-circle bg-circle-1"></div>
+    <div class="bg-circle bg-circle-2"></div>
+    <div class="bg-circle bg-circle-3"></div>
+  </div>
+
+  <div class="auth-container">
+    <!-- Brand -->
+    <div class="auth-brand">
+      <div class="auth-brand-icon">
+        <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="11" cy="11" r="8"></circle>
+          <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+        </svg>
+      </div>
+      <h1 class="auth-brand-name">ShadowHunter</h1>
+      <p class="auth-brand-tagline">Shadow API Discovery & Risk Assessment</p>
+    </div>
+
+    <!-- Register Card -->
+    <div class="auth-card">
+      <div class="auth-card-header">
+        <h2>Create Account</h2>
+        <p>Join ShadowHunter to start discovering shadow APIs</p>
+      </div>
+
+      <form method="post" class="auth-form" id="registerForm" novalidate>
+        {% csrf_token %}
+
+        <!-- Username -->
+        <div class="auth-field">
+          <label for="reg-username" class="auth-label">
+            <i class="bi bi-person"></i> Username
+          </label>
+          {{ form.username }}
+          {% if form.username.errors %}
+            <div class="auth-field-error">{{ form.username.errors.0 }}</div>
+          {% endif %}
+        </div>
+
+        <!-- Email -->
+        <div class="auth-field">
+          <label for="reg-email" class="auth-label">
+            <i class="bi bi-envelope"></i> Email Address
+          </label>
+          {{ form.email }}
+          {% if form.email.errors %}
+            <div class="auth-field-error">{{ form.email.errors.0 }}</div>
+          {% endif %}
+        </div>
+
+        <!-- Password -->
+        <div class="auth-field">
+          <label for="reg-password1" class="auth-label">
+            <i class="bi bi-lock"></i> Password
+          </label>
+          {{ form.password1 }}
+          {% if form.password1.errors %}
+            <div class="auth-field-error">{{ form.password1.errors.0 }}</div>
+          {% endif %}
+        </div>
+
+        <!-- Confirm Password -->
+        <div class="auth-field">
+          <label for="reg-password2" class="auth-label">
+            <i class="bi bi-lock-fill"></i> Confirm Password
+          </label>
+          {{ form.password2 }}
+          {% if form.password2.errors %}
+            <div class="auth-field-error">{{ form.password2.errors.0 }}</div>
+          {% endif %}
+        </div>
+
+        <!-- Non-field errors -->
+        {% if form.non_field_errors %}
+        <div class="auth-errors">
+          {% for error in form.non_field_errors %}
+            <div class="auth-error-item">
+              <i class="bi bi-exclamation-circle"></i> {{ error }}
+            </div>
+          {% endfor %}
+        </div>
+        {% endif %}
+
+        <!-- Submit -->
+        <button type="submit" class="auth-submit" id="registerSubmit">
+          <span>Create Account</span>
+          <i class="bi bi-arrow-right"></i>
+        </button>
+      </form>
+
+      <!-- Login Link -->
+      <div class="auth-footer">
+        <p>Already have an account? <a href="{% url 'scanner:login' %}">Sign in</a></p>
+      </div>
+    </div>
+
+    <!-- Bottom text -->
+    <p class="auth-disclaimer">
+      ShadowHunter — OSINT API Discovery Tool &copy; {% now "Y" %}
+    </p>
+  </div>
+</div>
+{% endblock %}

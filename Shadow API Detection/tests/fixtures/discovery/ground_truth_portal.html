@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Customer Enterprise Management Portal</title>
+    <!-- Non-API static assets (MUST be excluded) -->
+    <link rel="stylesheet" href="/static/css/portal.min.css">
+    <link rel="icon" type="image/png" href="/assets/icons/favicon.png">
+    
+    <!-- 1. API-related Meta Tags (Expected) -->
+    <meta name="api-base-url" content="https://api.enterprise.org/v1">
+    <meta name="metrics-endpoint" content="/api/v1/telemetry/beacon">
+    <meta name="csrf-token" content="dGhpcy1pcy1hLXNhbXBsZS10b2tlbg==">
+    
+    <!-- Non-API Meta Tags (MUST be excluded) -->
+    <meta name="description" content="Enterprise Management Portal">
+    <meta name="author" content="Platform Engineering Team">
+</head>
+<body>
+    <header>
+        <!-- Ordinary Navigation links (MUST be excluded) -->
+        <nav>
+            <a href="/home">Home</a>
+            <a href="/about-us">About Us</a>
+            <a href="/documentation/getting-started">Documentation</a>
+            <a href="https://external-blog.example.com/news">Blog</a>
+        </nav>
+    </header>
+
+    <main class="container">
+        <!-- 2. Form Actions with explicit methods (Expected) -->
+        <section class="auth-box">
+            <h2>Sign In</h2>
+            <form action="/api/v1/auth/login" method="POST" id="loginForm">
+                <input type="text" name="username" placeholder="Username" required>
+                <input type="password" name="password" placeholder="Password" required>
+                <button type="submit">Log In</button>
+            </form>
+
+            <!-- Form with omitted method (defaults to GET) -->
+            <form action="/api/v1/catalog/search" id="searchForm">
+                <input type="search" name="q" placeholder="Search catalog...">
+                <button type="submit">Search</button>
+            </form>
+
+            <!-- Form with PUT simulation -->
+            <form action="/api/v1/tenant/profile" method="PUT" id="profileForm">
+                <input type="email" name="email" value="admin@enterprise.org">
+                <button type="submit">Update</button>
+            </form>
+        </section>
+
+        <!-- 3. HTML5 data-* API attributes (Expected) -->
+        <section class="dashboard-widgets">
+            <div id="analytics-widget" 
+                 data-api-endpoint="/api/v1/dashboard/metrics" 
+                 data-refresh-interval="30000">
+            </div>
+
+            <div id="activity-feed" 
+                 data-url="/api/v1/audit/activity-stream" 
+                 data-source="live">
+            </div>
+
+            <button id="exportBtn" 
+                    data-action="/api/v1/reports/generate" 
+                    data-format="csv">
+                Generate Report
+            </button>
+
+            <!-- Non-API data attribute (MUST be excluded) -->
+            <div data-toggle="modal" data-target="#userModal" data-theme="dark"></div>
+        </section>
+    </main>
+
+    <!-- 4. Embedded JSON Configuration Block (Expected) -->
+    <script type="application/json" id="app-runtime-config">
+    {
+        "environment": "production",
+        "apiGateway": "https://gateway.enterprise.org",
+        "endpoints": {
+            "checkout": "/api/v1/checkout/session",
+            "inventory": "/api/v1/warehouse/inventory",
+            "notifications": "/api/v2/notifications/unread"
+        },
+        "logLevel": "INFO",
+        "retryCount": 3
+    }
+    </script>
+
+    <!-- 5. Script Sources (Scripts themselves) -->
+    <script src="/static/js/vendor-bundle.js"></script>
+    <script src="/static/js/portal-runtime.js"></script>
+
+    <!-- 6. Inline JavaScript block (Expected) -->
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            // Fetch call in inline script
+            fetch('/api/v1/session/heartbeat', {
+                method: 'POST'
+            }).then(r => r.json());
+
+            // Axios call in inline script
+            axios.get('/api/v1/tenant/features')
+                .then(resp => console.log('Features loaded'));
+        });
+    </script>
+</body>
+</html>

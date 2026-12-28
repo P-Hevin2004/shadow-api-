@@ -1,0 +1,67 @@
+{
+  "description": "Ground Truth API Endpoint Manifest for Phase 2.5-A Discovery Quality Benchmark",
+  "version": "1.0.0",
+  "javascript_ground_truth": {
+    "fixture_file": "ground_truth_spa.js",
+    "expected_endpoints": [
+      { "path": "/api/v1/users/{userId}", "method": "GET", "version": "v1" },
+      { "path": "/api/v1/projects", "method": "POST", "version": "v1" },
+      { "path": "/v1/users/{userId}/settings", "method": "PUT", "version": "v1" },
+      { "path": "/v1/projects/{projectId}", "method": "DELETE", "version": "v1" },
+      { "path": "/api/v2/health", "method": "GET", "version": "v2", "hostname": "status.example.com" },
+      { "path": "/api/v1/billing/plans/{planId}", "method": "PATCH", "version": "v1" },
+      { "path": "/api/v1/legacy/export/{exportId}", "method": "GET", "version": "v1" },
+      { "path": "/api/v1/diagnostics/upload", "method": "POST", "version": "v1" },
+      { "path": "/v1/events", "method": "WEBSOCKET", "version": "v1", "is_websocket": true, "hostname": "stream.example.com" },
+      { "path": "/ws/notifications", "method": "WEBSOCKET", "version": null, "is_websocket": true, "hostname": "localhost:8080" },
+      { "path": "/api/v1/internal/config", "method": "GET", "version": "v1" },
+      { "path": "/api/v2/organizations/{orgId}/members", "method": "GET", "version": "v2" },
+      { "path": "/api/v1/documents/{docId}/versions/{versionTag}", "method": "GET", "version": "v1" },
+      { "path": "/api/v1/catalog/items/{sku}", "method": "GET", "version": "v1" },
+      { "path": "/api/v1/auth/token", "method": "UNKNOWN", "version": "v1" },
+      { "path": "/api/v1/auth/revoke", "method": "UNKNOWN", "version": "v1" },
+      { "path": "/api/v1/auth/session", "method": "UNKNOWN", "version": "v1" },
+      { "path": "/api/v1/reports/export.csv", "method": "UNKNOWN", "version": "v1" },
+      { "path": "/api/v1/webhooks/subscriptions", "method": "UNKNOWN", "version": "v1" },
+      { "path": "/api/v1/orders", "method": "GET", "version": "v1" },
+      { "path": "/api/v1/feedback/submit", "method": "POST", "version": "v1" },
+      { "path": "/api/2025-01/manifest", "method": "GET", "version": "2025-01" }
+    ],
+    "negative_samples": [
+      "/assets/images/logo.png",
+      "/static/css/main.bundle.css",
+      "/static/js/vendor.js",
+      "/fonts/inter.woff2",
+      "https://cdn.example.com/libs/jquery.min.js",
+      "https://fonts.googleapis.com/css?family=Roboto",
+      "/admin/dashboard"
+    ]
+  },
+  "html_ground_truth": {
+    "fixture_file": "ground_truth_portal.html",
+    "expected_endpoints": [
+      { "path": "/api/v1/telemetry/beacon", "method": "UNKNOWN", "source_type": "meta_tag" },
+      { "path": "/api/v1/auth/login", "method": "POST", "source_type": "form_action" },
+      { "path": "/api/v1/catalog/search", "method": "GET", "source_type": "form_action" },
+      { "path": "/api/v1/tenant/profile", "method": "PUT", "source_type": "form_action" },
+      { "path": "/api/v1/dashboard/metrics", "method": "UNKNOWN", "source_type": "data_attribute" },
+      { "path": "/api/v1/audit/activity-stream", "method": "UNKNOWN", "source_type": "data_attribute" },
+      { "path": "/api/v1/reports/generate", "method": "UNKNOWN", "source_type": "data_attribute" },
+      { "path": "/api/v1/checkout/session", "method": "UNKNOWN", "source_type": "embedded_json" },
+      { "path": "/api/v1/warehouse/inventory", "method": "UNKNOWN", "source_type": "embedded_json" },
+      { "path": "/api/v2/notifications/unread", "method": "UNKNOWN", "source_type": "embedded_json" },
+      { "path": "/api/v1/session/heartbeat", "method": "POST", "source_type": "inline_script" },
+      { "path": "/api/v1/tenant/features", "method": "GET", "source_type": "inline_script" },
+      { "path": "/static/js/vendor-bundle.js", "method": "GET", "source_type": "script_src" },
+      { "path": "/static/js/portal-runtime.js", "method": "GET", "source_type": "script_src" }
+    ],
+    "negative_samples": [
+      "/static/css/portal.min.css",
+      "/assets/icons/favicon.png",
+      "/home",
+      "/about-us",
+      "/documentation/getting-started",
+      "https://external-blog.example.com/news"
+    ]
+  }
+}

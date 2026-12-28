@@ -1,0 +1,28 @@
+{
+  "partition": "development",
+  "description": "Ground truth annotations for Development Partition",
+  "expected_endpoints": [
+    { "path": "/api/v1/dashboard/stats", "method": "GET", "source_file": "dev_spa.js", "version": "v1" },
+    { "path": "/api/v1/users/register", "method": "POST", "source_file": "dev_spa.js", "version": "v1" },
+    { "path": "/api/v1/products/{productId}", "method": "GET", "source_file": "dev_spa.js", "version": "v1" },
+    { "path": "/api/v1/products/{productId}", "method": "DELETE", "source_file": "dev_spa.js", "version": "v1" },
+    { "path": "/api/v1/health", "method": "GET", "source_file": "dev_spa.js", "version": "v1" },
+    { "path": "/api/v2/telemetry/{channelId}", "method": "GET", "source_file": "dev_spa.js", "version": "v2" },
+    { "path": "/v1/feed", "method": "WEBSOCKET", "source_file": "dev_spa.js", "is_websocket": true, "version": "v1" },
+    { "path": "/api/v1/storage/upload", "method": "PUT", "source_file": "dev_custom_client.js", "version": "v1" },
+    { "path": "/api/v1/gateway/status", "method": "UNKNOWN", "source_file": "dev_portal.html", "version": "v1" },
+    { "path": "/api/v1/auth/login", "method": "POST", "source_file": "dev_portal.html", "version": "v1" },
+    { "path": "/api/v1/items/search", "method": "GET", "source_file": "dev_portal.html", "version": "v1" },
+    { "path": "/api/v1/config/runtime", "method": "UNKNOWN", "source_file": "dev_portal.html", "version": "v1" },
+    { "path": "/api/v1/notifications/unread", "method": "GET", "source_file": "dev_portal.html", "version": "v1" },
+    { "path": "/api/v1/me/profile", "method": "UNKNOWN", "source_file": "dev_portal.html", "version": "v1" },
+    { "path": "/api/v1/auth/logout", "method": "UNKNOWN", "source_file": "dev_portal.html", "version": "v1" }
+  ],
+  "negative_samples": [
+    "/assets/img/spinner.gif",
+    "/static/css/theme.css",
+    "/static/css/dev.css",
+    "/index.html",
+    "/help"
+  ]
+}

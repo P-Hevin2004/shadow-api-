@@ -1,0 +1,239 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="ShadowHunter — An OSINT-driven reconnaissance framework for discovering shadow APIs and mapping external API attack surfaces.">
+  <meta name="keywords" content="Shadow API, OSINT, API Security, Reconnaissance, Attack Surface Mapping">
+  <meta name="author" content="ShadowHunter Research Project">
+  <title>{% block title %}ShadowHunter — Shadow API Discovery Tool{% endblock %}</title>
+
+  <!-- Google Fonts: Inter + JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <!-- Bootstrap 5.3 CSS -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet"
+        crossorigin="anonymous">
+
+  <!-- Bootstrap Icons -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+
+
+  <!-- Custom CSS -->
+  <link rel="stylesheet" href="{% static 'css/style.css' %}">
+
+  {% block extra_head %}{% endblock %}
+</head>
+<body>
+
+  {% if user.is_authenticated %}
+  <!-- ═══════════ SIDEBAR ═══════════ -->
+  <aside class="sidebar" id="sidebar">
+    <!-- Brand -->
+    <div class="sidebar-brand">
+      <div class="brand-logo">
+        <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="11" cy="11" r="8"></circle>
+          <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+        </svg>
+        <span class="brand-text">ShadowHunter</span>
+      </div>
+      <button class="sidebar-close" id="sidebarClose" aria-label="Close sidebar">
+        <i class="bi bi-x-lg"></i>
+      </button>
+    </div>
+
+    <!-- Navigation -->
+    <nav class="sidebar-nav">
+      <div class="nav-section">
+        <span class="nav-section-label">Main</span>
+        <ul class="nav-list">
+          <li>
+            <a href="{% url 'scanner:index' %}" class="nav-item {% if request.resolver_match.url_name == 'index' %}active{% endif %}" id="nav-new-scan">
+              <i class="bi bi-radar"></i>
+              <span>New Scan</span>
+            </a>
+          </li>
+          <li>
+            <a href="{% url 'scanner:scan_history' %}" class="nav-item {% if request.resolver_match.url_name == 'scan_history' %}active{% endif %}" id="nav-history">
+              <i class="bi bi-clock-history"></i>
+              <span>Scan History</span>
+            </a>
+          </li>
+          <li>
+            <a href="{% url 'scanner:about' %}" class="nav-item {% if request.resolver_match.url_name == 'about' %}active{% endif %}" id="nav-about">
+              <i class="bi bi-info-circle"></i>
+              <span>About</span>
+            </a>
+          </li>
+        </ul>
+      </div>
+
+      <div class="nav-section">
+        <span class="nav-section-label">API Governance</span>
+        <ul class="nav-list">
+          <li>
+            <a href="{% url 'scanner:inventory_list' %}" class="nav-item {% if request.resolver_match.url_name in 'inventory_list,inventory_detail' %}active{% endif %}" id="nav-inventory-list">
+              <i class="bi bi-journal-code"></i>
+              <span>API Inventory</span>
+            </a>
+          </li>
+          <li>
+            <a href="{% url 'scanner:inventory_upload' %}" class="nav-item {% if request.resolver_match.url_name == 'inventory_upload' %}active{% endif %}" id="nav-inventory-upload">
+              <i class="bi bi-file-earmark-plus"></i>
+              <span>Import OpenAPI</span>
+            </a>
+          </li>
+          <li>
+            <a href="{% url 'scanner:inventory_compare' %}" class="nav-item {% if request.resolver_match.url_name == 'inventory_compare' %}active{% endif %}" id="nav-inventory-compare">
+              <i class="bi bi-arrow-left-right"></i>
+              <span>Spec Diff</span>
+            </a>
+          </li>
+        </ul>
+      </div>
+
+      <div class="nav-section">
+        <span class="nav-section-label">Passive Analysis</span>
+        <ul class="nav-list">
+          <li>
+            <a href="{% url 'scanner:upload_logs' %}" class="nav-item {% if request.resolver_match.url_name == 'upload_logs' %}active{% endif %}" id="nav-upload-logs">
+              <i class="bi bi-cloud-upload"></i>
+              <span>Upload Logs</span>
+            </a>
+          </li>
+          <li>
+            <a href="{% url 'scanner:upload_evidence' %}" class="nav-item {% if request.resolver_match.url_name == 'upload_evidence' %}active{% endif %}" id="nav-upload-evidence">
+              <i class="bi bi-diagram-3"></i>
+              <span>Upload Evidence</span>
+            </a>
+          </li>
+        </ul>
+      </div>
+
+      <div class="nav-section">
+        <span class="nav-section-label">Account</span>
+        <ul class="nav-list">
+          <li>
+            <a href="{% url 'scanner:profile' %}" class="nav-item {% if request.resolver_match.url_name == 'profile' %}active{% endif %}" id="nav-profile">
+              <i class="bi bi-person"></i>
+              <span>Profile</span>
+            </a>
+          </li>
+        </ul>
+      </div>
+    </nav>
+
+    <!-- Sidebar Footer (User) -->
+    <div class="sidebar-footer">
+      <div class="sidebar-user">
+        <div class="user-avatar">
+          {{ user.username|make_list|first|upper }}
+        </div>
+        <div class="user-info">
+          <span class="user-name">{{ user.username }}</span>
+          <span class="user-email">{{ user.email|default:"No email" }}</span>
+        </div>
+      </div>
+      <form method="post" action="{% url 'scanner:logout' %}" class="d-inline m-0">
+        {% csrf_token %}
+        <button type="submit" class="btn-logout border-0 bg-transparent" id="btn-logout" title="Sign out">
+          <i class="bi bi-box-arrow-right"></i>
+        </button>
+      </form>
+    </div>
+  </aside>
+
+  <!-- ═══════════ MAIN WRAPPER ═══════════ -->
+  <div class="main-wrapper" id="mainWrapper">
+    <!-- Top Bar -->
+    <header class="topbar" id="topbar">
+      <div class="topbar-left">
+        <button class="sidebar-toggle" id="sidebarToggle" aria-label="Toggle sidebar">
+          <i class="bi bi-list"></i>
+        </button>
+        <div class="topbar-breadcrumb">
+          <span class="breadcrumb-app">ShadowHunter</span>
+          <i class="bi bi-chevron-right breadcrumb-sep"></i>
+          <span class="breadcrumb-page">{% block breadcrumb %}Dashboard{% endblock %}</span>
+        </div>
+      </div>
+      <div class="topbar-right">
+        <div class="dropdown">
+          <button class="topbar-user-btn dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false" id="topbar-user-dropdown">
+            {{ user.username }}
+          </button>
+          <ul class="dropdown-menu dropdown-menu-end topbar-dropdown" aria-labelledby="topbar-user-dropdown">
+            <li>
+              <form method="post" action="{% url 'scanner:logout' %}" class="m-0">
+                {% csrf_token %}
+                <button type="submit" class="dropdown-item dropdown-signout border-0 bg-transparent w-100 text-start">
+                  <i class="bi bi-box-arrow-right me-2"></i>Sign Out
+                </button>
+              </form>
+            </li>
+          </ul>
+        </div>
+      </div>
+    </header>
+
+    <!-- Page Content -->
+    <main class="main-content">
+      <!-- Django Messages -->
+      {% if messages %}
+      <div class="messages-container">
+        {% for message in messages %}
+        <div class="alert alert-{{ message.tags }} alert-dismissible fade show cyber-alert" role="alert">
+          {% if message.tags == 'success' %}
+            <i class="bi bi-check-circle-fill me-2"></i>
+          {% elif message.tags == 'error' or message.tags == 'danger' %}
+            <i class="bi bi-exclamation-triangle-fill me-2"></i>
+          {% elif message.tags == 'warning' %}
+            <i class="bi bi-exclamation-circle-fill me-2"></i>
+          {% else %}
+            <i class="bi bi-info-circle-fill me-2"></i>
+          {% endif %}
+          {{ message }}
+          <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+        {% endfor %}
+      </div>
+      {% endif %}
+
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+
+  <!-- Sidebar Overlay (mobile) -->
+  <div class="sidebar-overlay" id="sidebarOverlay"></div>
+
+  {% else %}
+  <!-- ═══════════ NON-AUTHENTICATED LAYOUT ═══════════ -->
+  <main class="auth-layout">
+    {% if messages %}
+    <div class="messages-container" style="position:fixed;top:20px;right:20px;z-index:9999;width:360px;">
+      {% for message in messages %}
+      <div class="alert alert-{{ message.tags }} alert-dismissible fade show cyber-alert" role="alert">
+        {{ message }}
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+    {% block auth_content %}{% endblock %}
+  </main>
+  {% endif %}
+
+  <!-- Bootstrap 5.3 JS Bundle -->
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"
+          integrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz" crossorigin="anonymous"></script>
+
+  <!-- Custom JS -->
+  <script src="{% static 'js/main.js' %}"></script>
+
+  {% block extra_scripts %}{% endblock %}
+</body>
+</html>

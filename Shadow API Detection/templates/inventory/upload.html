@@ -1,0 +1,153 @@
+{% extends 'base.html' %}
+{% block title %}Import API Specification — ShadowHunter{% endblock %}
+{% block breadcrumb %}Import Specification{% endblock %}
+
+{% block content %}
+<div class="page-header d-flex justify-content-between align-items-center mb-4">
+  <div>
+    <h1 class="page-title">
+      <i class="bi bi-file-earmark-plus text-primary me-2"></i>Import API Specification
+    </h1>
+    <p class="page-subtitle">Upload an approved OpenAPI (3.x) or Swagger (2.0) specification to establish a ground-truth catalog baseline.</p>
+  </div>
+  <div>
+    <a href="{% url 'scanner:inventory_list' %}" class="btn btn-outline-secondary">
+      <i class="bi bi-arrow-left me-1"></i> Back to Inventory
+    </a>
+  </div>
+</div>
+
+{% if messages %}
+<div class="mb-4">
+  {% for message in messages %}
+  <div class="alert alert-{{ message.tags|default:'info' }} alert-dismissible fade show border" role="alert" style="background: rgba(30, 41, 59, 0.85); color: #fff;">
+    <i class="bi bi-info-circle me-2"></i>{{ message }}
+    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="alert" aria-label="Close"></button>
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+
+<div class="row g-4">
+  <!-- Upload Form Column -->
+  <div class="col-lg-8">
+    <div class="card-dark">
+      <div class="card-header d-flex align-items-center gap-2">
+        <i class="bi bi-cloud-arrow-up" style="color: var(--accent);"></i>
+        <span>Specification Details & Ingestion</span>
+      </div>
+      <div class="card-body p-4">
+        <form method="post" enctype="multipart/form-data">
+          {% csrf_token %}
+          {% if linked_scan %}
+          <input type="hidden" name="scan_id" value="{{ linked_scan.id }}">
+          <div class="alert alert-info border border-info mb-4 d-flex align-items-center" style="background: rgba(14, 165, 233, 0.12);">
+            <i class="bi bi-link-45deg fs-4 me-2 text-info"></i>
+            <div>
+              Linking to <strong>Scan #{{ linked_scan.id }} ({{ linked_scan.domain }})</strong>.
+              Endpoints from this scan will be matched against this specification.
+            </div>
+          </div>
+          {% endif %}
+
+          <div class="row g-3 mb-3">
+            <div class="col-md-8">
+              <label class="form-label text-light fw-medium">Specification Name</label>
+              <input type="text" name="name" class="form-control bg-dark text-light border-secondary" placeholder="e.g. Apache Hadoop REST API Specification" value="{{ name|default:'' }}">
+              <div class="form-text text-muted">Descriptive identifier for this API catalog or microservice.</div>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label text-light fw-medium">Version</label>
+              <input type="text" name="version" class="form-control bg-dark text-light border-secondary" placeholder="e.g. 3.3.4" value="{{ version|default:'' }}">
+              <div class="form-text text-muted">Leave blank to auto-detect from spec info.</div>
+            </div>
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label text-light fw-medium">Target Host / Domain</label>
+            <input type="text" name="target_domain" class="form-control bg-dark text-light border-secondary" placeholder="e.g. hadoop.apache.org" value="{{ default_domain|default:target_domain|default:'' }}">
+            <div class="form-text text-muted">
+              Scope of this inventory. Endpoints matching this domain will be evaluated against this specification. Leave blank for global catalog.
+            </div>
+          </div>
+
+          <hr class="border-secondary my-4">
+
+          <div class="mb-4">
+            <label class="form-label text-light fw-medium d-flex justify-content-between align-items-center">
+              <span>Option 1: Upload JSON or YAML File</span>
+              <span class="badge bg-secondary" style="font-size: 0.72rem;">.json, .yaml, .yml</span>
+            </label>
+            <input type="file" name="spec_file" class="form-control bg-dark text-light border-secondary" accept=".json,.yaml,.yml,.txt">
+          </div>
+
+          <div class="mb-4">
+            <label class="form-label text-light fw-medium d-flex justify-content-between align-items-center">
+              <span>Option 2: Paste Raw Specification Text</span>
+              <span class="badge bg-secondary" style="font-size: 0.72rem;">OpenAPI / Swagger Content</span>
+            </label>
+            <textarea name="raw_content" rows="10" class="form-control bg-dark text-light border-secondary font-monospace" style="font-size: 0.82rem;" placeholder='{"openapi": "3.0.0", "info": {"title": "Sample API", "version": "1.0"}, "paths": {"/api/v1/users": {"get": {"summary": "List users"}}}}'>{{ raw_content|default:'' }}</textarea>
+          </div>
+
+          {% if linked_scan %}
+          <div class="form-check form-switch mb-4">
+            <input class="form-check-input" type="checkbox" name="reclassify_now" value="1" id="reclassifyNowSwitch" checked>
+            <label class="form-check-label text-light fw-medium" for="reclassifyNowSwitch">
+              Immediately reclassify Scan #{{ linked_scan.id }} endpoints against this specification
+            </label>
+            <div class="text-muted" style="font-size: 0.8rem;">
+              Updates all {{ linked_scan.total_apis_found }} discovered endpoints from candidate status into Registered, Shadow, or Zombie APIs.
+            </div>
+          </div>
+          {% endif %}
+
+          <div class="d-flex justify-content-end gap-2">
+            <a href="{% url 'scanner:inventory_list' %}" class="btn btn-outline-secondary">Cancel</a>
+            <button type="submit" class="btn btn-primary px-4" style="background: var(--accent); border-color: var(--accent);">
+              <i class="bi bi-check2-circle me-1"></i> Parse & Import Specification
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Documentation & Guidance Column -->
+  <div class="col-lg-4">
+    <div class="card-dark mb-4">
+      <div class="card-header d-flex align-items-center gap-2">
+        <i class="bi bi-info-circle" style="color: var(--accent);"></i>
+        <span>Specification Support</span>
+      </div>
+      <div class="card-body" style="font-size: 0.85rem; color: var(--text-muted); line-height: 1.6;">
+        <h6 class="text-light fw-bold mb-2">Supported Standards</h6>
+        <ul class="ps-3 mb-3">
+          <li><strong>OpenAPI 3.0 / 3.1:</strong> Full support for <code>paths</code>, methods, servers, parameters, and <code>deprecated: true</code>.</li>
+          <li><strong>Swagger 2.0:</strong> Extracts <code>host</code>, <code>basePath</code>, and operation endpoints.</li>
+          <li><strong>JSON & YAML:</strong> Parsed safely with standard schema validation.</li>
+        </ul>
+
+        <h6 class="text-light fw-bold mb-2">Template Normalization</h6>
+        <p class="mb-3">
+          Parameterized routes (such as <code>/api/users/{id}</code> or <code>/items/:itemId</code>) are normalized into canonical route templates to match discovered concrete runtime URLs (like <code>/api/users/12345</code>).
+        </p>
+
+        <h6 class="text-light fw-bold mb-2">Lifecycle Classification Matrix</h6>
+        <div class="p-2 rounded mb-2" style="background: rgba(16, 185, 129, 0.1); border-left: 3px solid #10b981;">
+          <strong class="text-success">REGISTERED_API:</strong> Route exists in inventory, active in production, not deprecated.
+        </div>
+        <div class="p-2 rounded mb-2" style="background: rgba(239, 68, 68, 0.1); border-left: 3px solid #ef4444;">
+          <strong class="text-danger">SHADOW_API:</strong> Active in production but absent from approved inventory.
+        </div>
+        <div class="p-2 rounded mb-2" style="background: rgba(245, 158, 11, 0.1); border-left: 3px solid #f59e0b;">
+          <strong class="text-warning">ZOMBIE_API:</strong> Active in production but marked <code>deprecated: true</code> in inventory.
+        </div>
+        <div class="p-2 rounded" style="background: rgba(100, 116, 139, 0.1); border-left: 3px solid #64748b;">
+          <strong class="text-secondary">UNVERIFIED_CANDIDATE:</strong> Historical observation awaiting active network verification or inventory baseline.
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+

@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Development Portal</title>
+    <link rel="stylesheet" href="/static/css/dev.css">
+    <meta name="api-base" content="https://api.dev.local/v1">
+    <meta name="service-url" content="/api/v1/gateway/status">
+</head>
+<body>
+    <!-- Forms -->
+    <form action="/api/v1/auth/login" method="POST">
+        <input type="text" name="user">
+        <button type="submit">Login</button>
+    </form>
+    <form action="/api/v1/items/search">
+        <input type="search" name="q">
+    </form>
+
+    <!-- Data attributes -->
+    <div data-api-endpoint="/api/v1/config/runtime"></div>
+    <div data-url="/api/v1/notifications/unread" data-method="GET"></div>
+
+    <!-- Embedded JSON -->
+    <script type="application/json" id="dev-config">
+    {
+        "apiEndpoints": {
+            "profile": "/api/v1/me/profile",
+            "logout": "/api/v1/auth/logout"
+        }
+    }
+    </script>
+
+    <!-- Navigation Noise -->
+    <a href="/index.html">Home</a>
+    <a href="/help">Help</a>
+</body>
+</html>

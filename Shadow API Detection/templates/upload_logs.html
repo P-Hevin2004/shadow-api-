@@ -1,0 +1,321 @@
+{% extends 'base.html' %}
+{% block title %}Upload Server Logs — ShadowHunter{% endblock %}
+{% block breadcrumb %}Upload Logs{% endblock %}
+
+{% block content %}
+
+<!-- Page Header -->
+<div class="page-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+  <div>
+    <h1 class="page-title">
+      <i class="bi bi-cloud-upload"></i> Upload Server Logs
+    </h1>
+    <p class="page-subtitle">
+      Upload any Nginx or Apache access log file — no domain required. ShadowHunter
+      will safely parse, correlate, score, and reconcile endpoints without active probing.
+    </p>
+  </div>
+  <div>
+    <a href="{% url 'scanner:upload_evidence' %}" class="btn btn-outline-info">
+      <i class="bi bi-diagram-3 me-1"></i> Full Connector Evidence Hub (HAR / PCAP / DNS / CT / JS / HTML)
+    </a>
+  </div>
+</div>
+
+<div class="row g-4">
+  <!-- Upload Form Card -->
+  <div class="col-lg-7">
+    <div class="card-dark">
+      <div class="card-header d-flex align-items-center gap-2">
+        <i class="bi bi-file-earmark-text" style="color: var(--accent);"></i>
+        <span>Log File Upload</span>
+      </div>
+      <div class="card-body">
+        <form method="post" enctype="multipart/form-data" id="logUploadForm">
+          {% csrf_token %}
+
+          {% if form.non_field_errors %}
+          <div class="alert alert-danger" role="alert">
+            {% for error in form.non_field_errors %}
+            <p class="mb-0">{{ error }}</p>
+            {% endfor %}
+          </div>
+          {% endif %}
+
+          <!-- Section 1: Target Domain -->
+          <div class="mb-4 pb-3" style="border-bottom: 1px solid var(--border-color);">
+            <h6 style="color: var(--text-primary); font-weight: 600; margin-bottom: 1rem;">
+              <span class="badge rounded-pill me-2" style="background: var(--accent);">1</span>Target Website (Optional)
+            </h6>
+            <label for="log-domain-input" class="form-label" style="color: #a78bfa; font-weight: 500;">
+              <i class="bi bi-globe me-1"></i>Website Domain for Passive Traffic Analysis
+            </label>
+            {{ form.domain }}
+            {% if form.domain.errors %}
+            <div class="invalid-feedback d-block">{{ form.domain.errors.0 }}</div>
+            {% endif %}
+            <small class="form-text" style="color: var(--text-muted);">
+              Enter a website domain (e.g., example.com) to associate with this passive traffic analysis.
+            </small>
+          </div>
+
+          <!-- Section 2: File Upload Zone -->
+          <div class="mb-4">
+            <h6 style="color: var(--text-primary); font-weight: 600; margin-bottom: 1rem;">
+              <span class="badge rounded-pill me-2" style="background: var(--accent);">2</span>Upload Log File
+            </h6>
+            <label for="log-file-input" class="form-label" style="color: var(--text-primary); font-weight: 500;">
+              <i class="bi bi-file-earmark-arrow-up me-1"></i>Server Log File
+            </label>
+
+            <!-- Drag & Drop Zone -->
+            <div class="upload-drop-zone" id="dropZone"
+                 style="border: 2px dashed var(--border-color);
+                        border-radius: 12px;
+                        padding: 2.5rem 1.5rem;
+                        text-align: center;
+                        cursor: pointer;
+                        transition: all 0.3s ease;
+                        background: var(--bg-tertiary);">
+              <div id="dropZoneContent">
+                <i class="bi bi-cloud-arrow-up" style="font-size: 2.5rem; color: var(--accent); display: block; margin-bottom: 0.75rem;"></i>
+                <p style="color: var(--text-primary); font-size: 1rem; margin-bottom: 0.25rem; font-weight: 500;">
+                  Drag & drop your log file here
+                </p>
+                <p style="color: var(--text-muted); font-size: 0.85rem; margin-bottom: 1rem;">
+                  or click to browse — supports <code>.log</code>, <code>.txt</code>, <code>.gz</code> files up to 50 MB
+                </p>
+                <span class="btn-accent" style="padding: 0.4em 1.2em; font-size: 0.85rem;">
+                  <i class="bi bi-folder2-open me-1"></i>Browse Files
+                </span>
+              </div>
+              <div id="fileSelected" style="display: none;">
+                <i class="bi bi-file-earmark-check" style="font-size: 2rem; color: var(--success); display: block; margin-bottom: 0.5rem;"></i>
+                <p style="color: var(--text-primary); font-weight: 500; margin-bottom: 0.25rem;" id="selectedFileName">—</p>
+                <p style="color: var(--text-muted); font-size: 0.85rem; margin-bottom: 0;" id="selectedFileSize">—</p>
+              </div>
+              {{ form.log_file }}
+            </div>
+            {% if form.log_file.errors %}
+            <div class="invalid-feedback d-block mt-2">{{ form.log_file.errors.0 }}</div>
+            {% endif %}
+          </div>
+
+          <!-- Submit -->
+          <button type="submit" class="btn-accent w-100" id="uploadSubmitBtn" style="padding: 0.75em; font-size: 1rem;">
+            <i class="bi bi-upload me-2"></i>Upload & Analyze Traffic Logs
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Info Panel -->
+  <div class="col-lg-5">
+    <!-- Supported Formats -->
+    <div class="card-dark mb-4">
+      <div class="card-header d-flex align-items-center gap-2">
+        <i class="bi bi-info-circle" style="color: var(--accent);"></i>
+        <span>Supported Formats</span>
+      </div>
+      <div class="card-body">
+        <div class="mb-3">
+          <h6 style="color: var(--text-primary); font-weight: 600;">
+            <i class="bi bi-check-circle text-success me-1"></i>Nginx Combined Log
+          </h6>
+          <code style="font-size: 0.75rem; color: var(--text-muted); word-break: break-all;">
+            $remote_addr - $remote_user [$time_local] "$request" $status $body_bytes_sent "$http_referer" "$http_user_agent"
+          </code>
+        </div>
+        <div class="mb-3">
+          <h6 style="color: var(--text-primary); font-weight: 600;">
+            <i class="bi bi-check-circle text-success me-1"></i>Apache Combined Log
+          </h6>
+          <code style="font-size: 0.75rem; color: var(--text-muted); word-break: break-all;">
+            %h %l %u %t "%r" %&gt;s %b "%{Referer}i" "%{User-agent}i"
+          </code>
+        </div>
+        <div>
+          <h6 style="color: var(--text-primary); font-weight: 600;">
+            <i class="bi bi-check-circle text-success me-1"></i>Apache Common Log
+          </h6>
+          <code style="font-size: 0.75rem; color: var(--text-muted); word-break: break-all;">
+            %h %l %u %t "%r" %&gt;s %b
+          </code>
+        </div>
+      </div>
+    </div>
+
+    <!-- How it Works -->
+    <div class="card-dark">
+      <div class="card-header d-flex align-items-center gap-2">
+        <i class="bi bi-gear" style="color: var(--accent);"></i>
+        <span>How It Works</span>
+      </div>
+      <div class="card-body">
+        <div class="d-flex gap-3 mb-3">
+          <div class="flex-shrink-0">
+            <span class="badge rounded-pill" style="background: var(--accent); width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; font-weight: 600;">1</span>
+          </div>
+          <div>
+            <strong style="color: var(--text-primary);">Upload</strong>
+            <p style="color: var(--text-muted); font-size: 0.85rem; margin-bottom: 0;">
+              Just drop any log file — no domain or scan setup needed.
+            </p>
+          </div>
+        </div>
+        <div class="d-flex gap-3 mb-3">
+          <div class="flex-shrink-0">
+            <span class="badge rounded-pill" style="background: var(--accent); width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; font-weight: 600;">2</span>
+          </div>
+          <div>
+            <strong style="color: var(--text-primary);">Parse & Classify</strong>
+            <p style="color: var(--text-muted); font-size: 0.85rem; margin-bottom: 0;">
+              Log entries are extracted, API endpoints discovered, and each one classified by our AI Random Forest.
+            </p>
+          </div>
+        </div>
+        <div class="d-flex gap-3">
+          <div class="flex-shrink-0">
+            <span class="badge rounded-pill" style="background: var(--accent); width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; font-weight: 600;">3</span>
+          </div>
+          <div>
+            <strong style="color: var(--text-primary);">Detect Threats</strong>
+            <p style="color: var(--text-muted); font-size: 0.85rem; margin-bottom: 0;">
+              Isolation Forest detects brute-force & anomalous IPs, and Gemini AI generates SOC threat reports.
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% if recent_uploads %}
+<!-- Recent Uploads -->
+<div class="card-dark mt-4">
+  <div class="card-header d-flex align-items-center gap-2">
+    <i class="bi bi-clock-history" style="color: var(--accent);"></i>
+    <span>Recent Log Uploads</span>
+  </div>
+  <div class="card-body p-0">
+    <div class="table-responsive">
+      <table class="table table-dark-custom table-hover align-middle mb-0">
+        <thead>
+          <tr>
+            <th>Log Source</th>
+            <th>Log Entries</th>
+            <th>Uploaded</th>
+            <th class="text-end">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for upload in recent_uploads %}
+          <tr>
+            <td><code style="color: #a78bfa; font-size: 0.95rem;">{{ upload.domain }}</code></td>
+            <td><span class="badge bg-secondary bg-opacity-25 text-light px-2 py-1">{{ upload.log_count }} lines</span></td>
+            <td style="color: var(--text-muted);">{{ upload.uploaded_at }}</td>
+            <td class="text-end">
+              <a href="{% url 'scanner:traffic_flow' upload.id %}" class="btn btn-sm btn-outline-info me-2" style="font-size: 0.8rem; border-color: #06b6d4; color: #06b6d4;">
+                <i class="bi bi-graph-up-arrow me-1"></i>Traffic Flow
+              </a>
+              <a href="{% url 'scanner:dashboard' upload.id %}" class="btn btn-sm btn-outline-secondary" style="font-size: 0.8rem;">
+                <i class="bi bi-shield-lock me-1"></i>Dashboard
+              </a>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+(function() {
+  const dropZone = document.getElementById('dropZone');
+  const fileInput = document.getElementById('log-file-input');
+  const dropContent = document.getElementById('dropZoneContent');
+  const fileSelected = document.getElementById('fileSelected');
+  const fileName = document.getElementById('selectedFileName');
+  const fileSize = document.getElementById('selectedFileSize');
+
+  if (!dropZone || !fileInput) return;
+
+  // Hide the default file input — the drop zone IS the clickable area
+  fileInput.style.position = 'absolute';
+  fileInput.style.opacity = '0';
+  fileInput.style.width = '100%';
+  fileInput.style.height = '100%';
+  fileInput.style.top = '0';
+  fileInput.style.left = '0';
+  fileInput.style.cursor = 'pointer';
+  dropZone.style.position = 'relative';
+  dropZone.style.overflow = 'hidden';
+
+  function formatBytes(bytes) {
+    if (bytes < 1024) return bytes + ' B';
+    if (bytes < 1048576) return (bytes / 1024).toFixed(1) + ' KB';
+    return (bytes / 1048576).toFixed(1) + ' MB';
+  }
+
+  function showFileInfo(file) {
+    dropContent.style.display = 'none';
+    fileSelected.style.display = 'block';
+    fileName.textContent = file.name;
+    fileSize.textContent = formatBytes(file.size);
+    dropZone.style.borderColor = 'var(--accent)';
+    dropZone.style.background = 'rgba(99, 102, 241, 0.06)';
+  }
+
+  fileInput.addEventListener('change', function() {
+    if (this.files.length > 0) showFileInfo(this.files[0]);
+  });
+
+  // Drag & drop events
+  ['dragenter', 'dragover'].forEach(function(evt) {
+    dropZone.addEventListener(evt, function(e) {
+      e.preventDefault();
+      e.stopPropagation();
+      dropZone.style.borderColor = 'var(--accent)';
+      dropZone.style.background = 'rgba(99, 102, 241, 0.08)';
+    });
+  });
+
+  ['dragleave', 'drop'].forEach(function(evt) {
+    dropZone.addEventListener(evt, function(e) {
+      e.preventDefault();
+      e.stopPropagation();
+      if (evt === 'dragleave') {
+        dropZone.style.borderColor = 'var(--border-color)';
+        dropZone.style.background = 'var(--bg-tertiary)';
+      }
+    });
+  });
+
+  dropZone.addEventListener('drop', function(e) {
+    var files = e.dataTransfer.files;
+    if (files.length > 0) {
+      fileInput.files = files;
+      showFileInfo(files[0]);
+    }
+  });
+
+  const form = document.getElementById('logUploadForm');
+  const submitBtn = document.getElementById('uploadSubmitBtn');
+  if (form && submitBtn) {
+    form.addEventListener('submit', function() {
+      // Prevent double submission and show a loading state
+      submitBtn.classList.add('disabled');
+      submitBtn.style.pointerEvents = 'none';
+      submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span> Processing... this may take several minutes for large files';
+    });
+  }
+
+})();
+</script>
+{% endblock %}

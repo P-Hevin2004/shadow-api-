@@ -1,0 +1,189 @@
+{% extends 'base.html' %}
+{% block title %}About — ShadowHunter{% endblock %}
+{% block breadcrumb %}About{% endblock %}
+
+{% block content %}
+
+<!-- Page Header -->
+<div class="page-header">
+  <div>
+    <h1 class="page-title">
+      <i class="bi bi-info-circle"></i> About ShadowHunter
+    </h1>
+    <p class="page-subtitle">OSINT-driven reconnaissance framework for discovering shadow APIs</p>
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-8">
+    <!-- What is ShadowHunter -->
+    <div class="card-dark mb-4">
+      <div class="card-header d-flex align-items-center gap-2">
+        <i class="bi bi-question-circle" style="color: var(--accent);"></i>
+        <span>What is ShadowHunter?</span>
+      </div>
+      <div class="card-body">
+        <p style="color: var(--text-secondary); line-height: 1.8;">
+          ShadowHunter is an OSINT-driven reconnaissance framework designed to discover
+          <strong style="color: var(--text-primary);">shadow APIs</strong> — undocumented, forgotten, or unmonitored API endpoints
+          that exist on an organization's external attack surface. These shadow APIs often
+          bypass security controls and represent significant security risks.
+        </p>
+        <p style="color: var(--text-secondary); line-height: 1.8;">
+          By leveraging publicly available data sources, ShadowHunter maps out API endpoints
+          that may not be covered by an organization's API inventory, helping security teams
+          identify and remediate blind spots in their attack surface.
+        </p>
+      </div>
+    </div>
+
+    <!-- How It Works -->
+    <div class="card-dark mb-4">
+      <div class="card-header d-flex align-items-center gap-2">
+        <i class="bi bi-gear" style="color: var(--accent);"></i>
+        <span>How It Works</span>
+      </div>
+      <div class="card-body">
+        <p style="color: var(--text-secondary); margin-bottom: 1rem;">ShadowHunter employs a modular architecture with three core OSINT modules, a correlation engine, and a risk scoring system:</p>
+        
+        <div class="about-module-list">
+          <div class="about-module-item">
+            <div class="about-module-icon" style="background: rgba(99, 102, 241, 0.12);">
+              <i class="bi bi-archive" style="color: var(--accent);"></i>
+            </div>
+            <div>
+              <strong style="color: var(--text-primary);">Wayback Machine Module</strong>
+              <p style="color: var(--text-muted); font-size: 0.88rem; margin: 0.2rem 0 0;">Queries the Internet Archive's CDX API to discover historical API endpoints that may still be active.</p>
+            </div>
+          </div>
+          <div class="about-module-item">
+            <div class="about-module-icon" style="background: rgba(245, 158, 11, 0.12);">
+              <i class="bi bi-filetype-js" style="color: var(--warning);"></i>
+            </div>
+            <div>
+              <strong style="color: var(--text-primary);">JavaScript Analysis Module</strong>
+              <p style="color: var(--text-muted); font-size: 0.88rem; margin: 0.2rem 0 0;">Parses JavaScript files to extract hardcoded API endpoint paths, base URLs, and fetch/XHR calls.</p>
+            </div>
+          </div>
+          <div class="about-module-item">
+            <div class="about-module-icon" style="background: rgba(16, 185, 129, 0.12);">
+              <i class="bi bi-shield-lock" style="color: var(--success);"></i>
+            </div>
+            <div>
+              <strong style="color: var(--text-primary);">CT Logs Module</strong>
+              <p style="color: var(--text-muted); font-size: 0.88rem; margin: 0.2rem 0 0;">Queries CT log databases to discover subdomains that might expose API services.</p>
+            </div>
+          </div>
+          <div class="about-module-item">
+            <div class="about-module-icon" style="background: rgba(59, 130, 246, 0.12);">
+              <i class="bi bi-diagram-3" style="color: var(--info);"></i>
+            </div>
+            <div>
+              <strong style="color: var(--text-primary);">Correlation Engine</strong>
+              <p style="color: var(--text-muted); font-size: 0.88rem; margin: 0.2rem 0 0;">De-duplicates, normalizes, and cross-references findings from all modules.</p>
+            </div>
+          </div>
+          <div class="about-module-item">
+            <div class="about-module-icon" style="background: rgba(239, 68, 68, 0.12);">
+              <i class="bi bi-speedometer2" style="color: var(--danger);"></i>
+            </div>
+            <div>
+              <strong style="color: var(--text-primary);">Risk Scorer</strong>
+              <p style="color: var(--text-muted); font-size: 0.88rem; margin: 0.2rem 0 0;">Assigns risk scores based on exposure, access, persistence, sensitivity, and discoverability.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Legal Disclaimer -->
+    <div class="card-dark mb-4">
+      <div class="card-header d-flex align-items-center gap-2">
+        <i class="bi bi-exclamation-triangle" style="color: var(--danger);"></i>
+        <span>Legal &amp; Ethical Disclaimer</span>
+      </div>
+      <div class="card-body">
+        <div class="warning-box">
+          <p>
+            <strong>⚠️ Important:</strong> ShadowHunter is a security research tool intended
+            <strong>strictly for authorized use only</strong>. You must have explicit written
+            permission from the target organization before conducting any scans.
+          </p>
+          <p class="mb-2">
+            Unauthorized scanning may violate local, national, and international laws including
+            the Computer Fraud and Abuse Act (CFAA), the Computer Misuse Act, and the IT Act.
+          </p>
+          <p class="mb-0">
+            <strong>Legal testing grounds</strong> include domains you own, authorized pen testing
+            engagements, and public <strong>bug bounty programs</strong> (HackerOne, Bugcrowd).
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Technology & Researcher Sidebar -->
+  <div class="col-lg-4">
+    <!-- Technology Stack -->
+    <div class="card-dark mb-4">
+      <div class="card-header d-flex align-items-center gap-2">
+        <i class="bi bi-stack" style="color: var(--accent);"></i>
+        <span>Technology Stack</span>
+      </div>
+      <div class="card-body p-0">
+        <div class="table-responsive">
+          <table class="table table-dark-custom mb-0">
+            <tbody>
+              <tr>
+                <td style="font-weight:600; color: var(--text-secondary);">Backend</td>
+                <td style="color: var(--text-primary);">Django 5.x</td>
+              </tr>
+              <tr>
+                <td style="font-weight:600; color: var(--text-secondary);">Frontend</td>
+                <td style="color: var(--text-primary);">Bootstrap 5, Chart.js</td>
+              </tr>
+              <tr>
+                <td style="font-weight:600; color: var(--text-secondary);">Database</td>
+                <td style="color: var(--text-primary);">SQLite / PostgreSQL</td>
+              </tr>
+              <tr>
+                <td style="font-weight:600; color: var(--text-secondary);">OSINT</td>
+                <td style="color: var(--text-primary);">Wayback, crt.sh, JS</td>
+              </tr>
+              <tr>
+                <td style="font-weight:600; color: var(--text-secondary);">Reports</td>
+                <td style="color: var(--text-primary);">ReportLab PDF</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- About the Researcher -->
+    <div class="card-dark mb-4">
+      <div class="card-header d-flex align-items-center gap-2">
+        <i class="bi bi-person-badge" style="color: var(--accent);"></i>
+        <span>Researcher</span>
+      </div>
+      <div class="card-body">
+        <p style="color: var(--text-primary); font-weight: 600; font-size: 1rem; margin-bottom: 0.25rem;">
+          Hevin
+        </p>
+        <p style="color: var(--text-secondary); font-size: 0.88rem; margin-bottom: 0.25rem;">
+          M.E. Cyber Security
+        </p>
+        <p style="color: var(--text-secondary); font-size: 0.88rem; margin-bottom: 0;">
+          Gujarat Technological University (GTU)
+        </p>
+        <hr style="border-color: var(--border-color); margin: 0.875rem 0;">
+        <p style="color: var(--text-muted); font-size: 0.82rem; margin: 0;">
+          This project is submitted as part of the M.E. Cyber Security dissertation
+          requirement, demonstrating OSINT techniques for proactive API security assessment.
+        </p>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% endblock %}

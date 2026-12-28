@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>Advanced Enterprise Cloud Portal</title>
+    <!-- Non-API static assets -->
+    <link rel="stylesheet" href="/assets/css/bootstrap.min.css">
+    <link rel="icon" href="/favicon.ico">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    
+    <!-- API meta tags -->
+    <meta name="gateway-url" content="https://gateway.cloud.example.com">
+    <meta name="api-endpoint" content="/api/v2/telemetry/heartbeat">
+</head>
+<body>
+    <!-- 1. Nested forms & explicit methods -->
+    <div class="account-container">
+        <form action="/api/v1/auth/mfa/challenge" method="POST" id="mfaForm">
+            <input type="text" name="totp">
+            <button type="submit">Verify MFA</button>
+        </form>
+
+        <form action="/api/v1/account/preferences" method="PUT" id="prefForm">
+            <input type="checkbox" name="dark_mode" checked>
+            <button type="submit">Save Preferences</button>
+        </form>
+    </div>
+
+    <!-- 2. HTML5 data-* attributes with external absolute URLs -->
+    <section class="metrics-grid">
+        <div id="cpu-chart" data-api-endpoint="/api/v1/clusters/metrics/cpu"></div>
+        <div id="billing-summary" data-api-url="https://billing.external-vendor.com/api/v1/usage" data-method="GET"></div>
+        <button id="purgeBtn" data-action="/api/v1/cache/purge" data-method="DELETE">Purge Cache</button>
+    </section>
+
+    <!-- 3. Multiple Embedded JSON blocks -->
+    <script type="application/json" id="runtime-routing">
+    {
+        "apiPrefix": "/api/v2",
+        "serviceMap": {
+            "identity": "/api/v2/identity/session",
+            "organizations": "/api/v2/tenants/{tenantId}/orgs"
+        }
+    }
+    </script>
+
+    <script type="application/json" id="feature-flags">
+    {
+        "flags": { "enableBeta": true },
+        "statusEndpoint": "/api/v1/features/status"
+    }
+    </script>
+
+    <!-- 4. Multiple Inline Script Blocks -->
+    <script>
+        // Inline Script 1: Fetch
+        function triggerHealthCheck() {
+            return fetch('/api/v1/cluster/health', { method: 'GET' });
+        }
+    </script>
+
+    <script>
+        // Inline Script 2: Axios
+        document.getElementById('purgeBtn').addEventListener('click', function() {
+            axios.post('/api/v1/admin/audit/log', { action: 'cache_purged' });
+        });
+    </script>
+</body>
+</html>

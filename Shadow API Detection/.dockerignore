@@ -1,0 +1,66 @@
+# Git
+.git
+.gitignore
+
+# Environment & Credentials
+.env
+*.env
+.env.*
+*.key
+*.pem
+*secret*
+*token*
+
+# Python & Virtual Environments
+venv/
+env/
+.venv/
+ENV/
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.pytest_cache/
+
+# Databases
+db.sqlite3
+db.sqlite3-journal
+*.sqlite3
+
+# Logs & Temporary Files
+*.log
+logs/
+media/
+staticfiles/
+scratch/
+archive/
+paper/
+reports/
+tmp/
+*.pdf
+*.tar
+*.pcap
+*.pcapng
+*.har
+DP2_*.md
+IMPLEMENTATION_STATUS.md
+.DS_Store
+Thumbs.db
+
+# External Testbed Repositories
+crAPI/
+juice-shop/
+
+# Base Paper Implementation Datasets
+base_paper_implementation/datasets/raw/
+base_paper_implementation/datasets/processed/
+base_paper_implementation/datasets/splits/
+base_paper_implementation/datasets/*.json
+
+# Recovery Backups & SQLite WAL/SHM Sidecars (DP2 Isolation)
+_recovery_backup/
+postgres_data*/
+pgdata_recovery/
+db.sqlite3-*
+
+

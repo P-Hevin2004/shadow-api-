@@ -1,0 +1,1187 @@
+{% extends 'base.html' %}
+{% block title %}Scan Results: {{ scan.domain }} — ShadowHunter{% endblock %}
+{% block breadcrumb %}Scan Results{% endblock %}
+
+{% block extra_head %}
+<!-- Chart.js 4.x — only loaded on the dashboard page -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+{% endblock %}
+
+{% block content %}
+
+<!-- Page Header with Actions -->
+<div class="page-header d-flex justify-content-between align-items-center mb-4">
+  <div>
+    <h1 class="page-title mb-1">
+      <i class="bi bi-globe2 text-primary me-2"></i>{{ scan.domain }}
+    </h1>
+    <p class="page-subtitle mb-0">
+      {% if scan.status == 'completed' %}
+      <i class="bi bi-check-circle-fill text-success me-1"></i>Completed: {{ scan.completed_at|date:"M d, Y H:i" }}
+      {% elif scan.status == 'completed_with_warnings' %}
+      <i class="bi bi-exclamation-circle-fill text-warning me-1"></i>Completed with Warnings: {{ scan.completed_at|date:"M d, Y H:i" }}
+      {% elif scan.status == 'stopped' %}
+      <i class="bi bi-pause-circle-fill text-warning me-1"></i>Stopped: {{ scan.completed_at|date:"M d, Y H:i" }}
+      {% endif %}
+      {% if scan.started_at and scan.completed_at %}
+      &nbsp;·&nbsp;Duration: {{ scan.started_at|timesince:scan.completed_at }}
+      {% endif %}
+      &nbsp;·&nbsp;Total Endpoints: <span class="text-light fw-bold">{{ total_endpoints }}</span>
+    </p>
+  </div>
+  <div class="d-flex align-items-center gap-2">
+    <span class="badge-status badge-{{ scan.status }}" style="font-size: 0.85rem; padding: 0.4em 1em;">{{ scan.get_status_display }}</span>
+    <a href="{% url 'scanner:inventory_upload' %}?scan_id={{ scan.id }}" class="btn btn-outline-primary" style="border-color: var(--accent); color: var(--accent);">
+      <i class="bi bi-journal-plus me-1"></i> Import OpenAPI Baseline
+    </a>
+    <button type="button" class="btn btn-outline-warning" id="btnOpenReclassifyPreview" data-bs-toggle="modal" data-bs-target="#modalReclassifyPreview" title="Preview lifecycle classification changes before applying">
+      <i class="bi bi-eye me-1"></i> Preview Reclassify
+    </button>
+    <form method="post" action="{% url 'scanner:reclassify_scan' scan.id %}" class="d-inline m-0" onsubmit="return confirm('Execute reclassification against current inventories for all endpoints in this scan?');">
+      {% csrf_token %}
+      <button type="submit" class="btn btn-warning text-dark fw-semibold" title="Reclassify against current API inventories">
+        <i class="bi bi-arrow-repeat me-1"></i> Reclassify
+      </button>
+    </form>
+    {% if log_entries_count %}
+    <a href="{% url 'scanner:traffic_flow' scan.id %}" class="btn btn-outline-info" style="border-color: #06b6d4; color: #06b6d4;">
+      <i class="bi bi-graph-up-arrow me-1"></i> Active Traffic Flow
+    </a>
+    {% endif %}
+    <a href="{% url 'scanner:export_endpoints_csv' scan.id %}?{{ filter_params }}" class="btn btn-outline-success" id="exportCsvBtn" title="Export filtered results to CSV (sanitized & tenant-isolated)">
+      <i class="bi bi-file-earmark-spreadsheet me-1"></i> Export CSV
+    </a>
+    <a href="{% url 'scanner:download_report' scan.id %}" class="btn-accent" id="downloadReportBtn">
+      <i class="bi bi-file-earmark-pdf me-1"></i> Download Report
+    </a>
+  </div>
+</div>
+
+{% if messages %}
+<div class="mb-4">
+  {% for message in messages %}
+  <div class="alert alert-{{ message.tags|default:'info' }} alert-dismissible fade show border" role="alert" style="background: rgba(30, 41, 59, 0.85); color: #fff;">
+    <i class="bi bi-info-circle me-2"></i>{{ message }}
+    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="alert" aria-label="Close"></button>
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+
+<!-- Research Dissertation Banner -->
+<div class="alert alert-dark border border-secondary mb-4 p-3" role="alert" style="background: rgba(30, 41, 59, 0.7); border-radius: 8px;">
+  <div class="d-flex align-items-center mb-2">
+    <i class="bi bi-mortarboard-fill text-info me-3 fs-3"></i>
+    <div style="font-size: 0.88rem; color: var(--text-muted);">
+      <strong class="text-light">Approved Dissertation Research:</strong>
+      <em>Evidence Fusion for Shadow API Risk Scoring: A Comparative Evaluation of Bayesian and Dempster-Shafer Methods</em>.<br>
+      Bayesian and Dempster-Shafer methods comparatively quantify unsanctioned shadow presence under quality-discounted evidential pooling, evaluating freshness, provenance, verification, and independent corroboration.
+    </div>
+  </div>
+  <div class="p-2 rounded mt-2 border border-secondary" style="background: rgba(15, 23, 42, 0.6); font-size: 0.80rem; color: #cbd5e1;">
+    <strong class="text-info"><i class="bi bi-diagram-3 me-1"></i>Analytical Separation — Lifecycle Classification vs. Binary Fusion Hypothesis:</strong>
+    The 4-class lifecycle categorizations (<code>REGISTERED_API</code>, <code>SHADOW_API</code>, <code>ZOMBIE_API</code>, <code>UNVERIFIED_CANDIDATE</code>) represent operational governance compliance grounded in inventory specification matching and active verification.
+    In contrast, the comparative Bayesian posterior \(P(\text{Shadow} \mid \text{Evidence})\) and Dempster-Shafer pignistic probability \(\text{BetP}(\text{Shadow})\) estimate the binary risk hypothesis \(H_1\) (\(S\): unsanctioned production presence, ground truth \(1.0\)) versus \(H_0\) (\(\neg S\): sanctioned compliant presence, ground truth \(0.0\)). Active unretired Zombie APIs represent an unsanctioned exposure on the attack surface (\(S\), label \(1.0\)) in the binary fusion evaluation, while the 4-class lifecycle partitions them for distinct operational retirement workflows.
+  </div>
+</div>
+
+<!-- Missing Inventory Baseline Notice -->
+{% if not has_inventory_baseline %}
+<div class="alert border border-warning mb-4 p-3" style="background: rgba(245, 158, 11, 0.12); border-radius: 8px;">
+  <div class="d-flex align-items-start gap-3">
+    <i class="bi bi-exclamation-triangle-fill text-warning fs-3 mt-1"></i>
+    <div class="flex-grow-1">
+      <h6 class="text-warning fw-bold mb-1">No Approved API Inventory Specification Imported for {{ scan.domain }}</h6>
+      <p class="mb-2 text-light" style="font-size: 0.88rem;">
+        All <strong>{{ total_endpoints }}</strong> discovered endpoints currently default to
+        <span class="badge bg-secondary bg-opacity-25 text-light border border-secondary">UNVERIFIED_CANDIDATE</span>.
+        By definition, determining whether an active endpoint is sanctioned (<span class="text-success">REGISTERED_API</span>), unsanctioned (<span class="text-danger">SHADOW_API</span>), or deprecated (<span class="text-warning">ZOMBIE_API</span>) requires comparison against an approved OpenAPI or Swagger baseline.
+      </p>
+      <div class="d-flex gap-2">
+        <a href="{% url 'scanner:inventory_upload' %}?scan_id={{ scan.id }}" class="btn btn-sm btn-warning">
+          <i class="bi bi-file-earmark-plus me-1"></i> Import OpenAPI Specification for {{ scan.domain }}
+        </a>
+        <a href="{% url 'scanner:inventory_list' %}" class="btn btn-sm btn-outline-light">
+          <i class="bi bi-journal-code me-1"></i> View Global Inventories
+        </a>
+      </div>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+<!-- API Lifecycle Overview Cards (Maintaining Exact Invariant: Total = Registered + Shadow + Zombie + Candidate) -->
+<div class="row g-3 mb-4" id="lifecycleFilterCards">
+  <div class="col-6 col-md-3">
+    <a href="?lifecycle=REGISTERED_API" class="text-decoration-none">
+      <div class="stat-card-dashboard {% if lifecycle_filter == 'REGISTERED_API' %}active-filter-card{% endif %}" style="border-top: 3px solid #10b981;">
+        <div class="stat-icon-wrapper" style="background: rgba(16, 185, 129, 0.12);">
+          <i class="bi bi-patch-check" style="color: #10b981;"></i>
+        </div>
+        <div class="stat-details">
+          <span class="stat-number">{{ registered_count }}</span>
+          <span class="stat-label-text">Registered APIs</span>
+        </div>
+      </div>
+    </a>
+  </div>
+  <div class="col-6 col-md-3">
+    <a href="?lifecycle=SHADOW_API" class="text-decoration-none">
+      <div class="stat-card-dashboard {% if lifecycle_filter == 'SHADOW_API' %}active-filter-card{% endif %}" style="border-top: 3px solid #ef4444;">
+        <div class="stat-icon-wrapper" style="background: rgba(239, 68, 68, 0.12);">
+          <i class="bi bi-incognito" style="color: #ef4444;"></i>
+        </div>
+        <div class="stat-details">
+          <span class="stat-number">{{ shadow_count }}</span>
+          <span class="stat-label-text">Shadow APIs</span>
+        </div>
+      </div>
+    </a>
+  </div>
+  <div class="col-6 col-md-3">
+    <a href="?lifecycle=ZOMBIE_API" class="text-decoration-none">
+      <div class="stat-card-dashboard {% if lifecycle_filter == 'ZOMBIE_API' %}active-filter-card{% endif %}" style="border-top: 3px solid #f59e0b;">
+        <div class="stat-icon-wrapper" style="background: rgba(245, 158, 11, 0.12);">
+          <i class="bi bi-hourglass-bottom" style="color: #f59e0b;"></i>
+        </div>
+        <div class="stat-details">
+          <span class="stat-number">{{ zombie_count }}</span>
+          <span class="stat-label-text">Zombie APIs</span>
+        </div>
+      </div>
+    </a>
+  </div>
+  <div class="col-6 col-md-3">
+    <a href="?lifecycle=UNVERIFIED_CANDIDATE" class="text-decoration-none">
+      <div class="stat-card-dashboard {% if lifecycle_filter == 'UNVERIFIED_CANDIDATE' %}active-filter-card{% endif %}" style="border-top: 3px solid #64748b;">
+        <div class="stat-icon-wrapper" style="background: rgba(100, 116, 139, 0.12);">
+          <i class="bi bi-question-circle" style="color: #94a3b8;"></i>
+        </div>
+        <div class="stat-details">
+          <span class="stat-number">{{ candidate_count }}</span>
+          <span class="stat-label-text">Unverified Candidates</span>
+        </div>
+      </div>
+    </a>
+  </div>
+</div>
+
+<!-- Phase 2.3-C Lifecycle Reconciliation & Evidence Quality Bar -->
+<div class="row g-3 mb-4" id="lifecycleReconciliationBar">
+  <div class="col-6 col-md-3">
+    <div class="p-3 rounded bg-dark border border-secondary text-center h-100">
+      <div class="text-muted small mb-1"><i class="bi bi-shield-slash text-warning me-1"></i>Incomplete Inventory</div>
+      <div class="fs-4 fw-bold text-warning">{{ incomplete_inventory_count }}</div>
+      <div class="text-muted" style="font-size: 0.70rem;">Uncovered / missing catalog</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="p-3 rounded bg-dark border border-secondary text-center h-100">
+      <div class="text-muted small mb-1"><i class="bi bi-pause-circle text-info me-1"></i>Insufficient Activity</div>
+      <div class="fs-4 fw-bold text-info">{{ insufficient_activity_count }}</div>
+      <div class="text-muted" style="font-size: 0.70rem;">Passive/unprobed traffic</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="p-3 rounded bg-dark border border-secondary text-center h-100">
+      <div class="text-muted small mb-1"><i class="bi bi-exclamation-triangle text-danger me-1"></i>Temporal Conflicts</div>
+      <div class="fs-4 fw-bold text-danger">{{ conflicting_temporal_count }}</div>
+      <div class="text-muted" style="font-size: 0.70rem;">Conflict K &ge; 0.40 or spec shift</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="p-3 rounded bg-dark border border-secondary text-center h-100">
+      <div class="text-muted small mb-1"><i class="bi bi-arrow-repeat text-success me-1"></i>Reconciliation Status</div>
+      <div class="fs-6 fw-bold text-success font-monospace">
+        {{ latest_reconciliation_status|default:"NOT_RECONCILED" }}
+      </div>
+      <div class="text-muted font-monospace" style="font-size: 0.70rem;">
+        {% if latest_reconciliation_timestamp %}{{ latest_reconciliation_timestamp|date:"Y-m-d H:i:s" }}{% else %}Pending{% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Classification Diagnostic Summary Panel -->
+<div class="card-dark mb-4">
+  <div class="card-header d-flex justify-content-between align-items-center">
+    <div class="d-flex align-items-center gap-2">
+      <i class="bi bi-speedometer2" style="color: var(--accent);"></i>
+      <span class="fw-bold">Classification Diagnostic Summary</span>
+    </div>
+    <span class="badge bg-secondary bg-opacity-25 text-light px-2 py-1" style="font-size: 0.78rem;">
+      Audit Breakdown & Invariant Verification
+    </span>
+  </div>
+  <div class="card-body p-3">
+    <div class="row g-3 text-center">
+      <div class="col-md-2 col-4">
+        <div class="p-2 rounded bg-dark border border-secondary">
+          <div class="text-muted small">Candidate Pool</div>
+          <div class="fs-5 fw-bold text-light">{{ candidate_count }}</div>
+          <div class="text-muted" style="font-size: 0.68rem;">Awaiting verification</div>
+        </div>
+      </div>
+      <div class="col-md-2 col-4">
+        <div class="p-2 rounded bg-dark border border-success">
+          <div class="text-muted small">Verified Active</div>
+          <div class="fs-5 fw-bold text-success">{{ verified_active_count }}</div>
+          <div class="text-muted" style="font-size: 0.68rem;">Responded via probe</div>
+        </div>
+      </div>
+      <div class="col-md-2 col-4">
+        <div class="p-2 rounded bg-dark border border-info">
+          <div class="text-muted small">Unchecked / Queue</div>
+          <div class="fs-5 fw-bold text-info">{{ awaiting_verification_count }}</div>
+          <div class="text-muted" style="font-size: 0.68rem;">Historical records</div>
+        </div>
+      </div>
+      <div class="col-md-2 col-4">
+        <div class="p-2 rounded bg-dark border border-secondary">
+          <div class="text-muted small">Verified Inactive</div>
+          <div class="fs-5 fw-bold text-secondary">{{ verified_inactive_count }}</div>
+          <div class="text-muted" style="font-size: 0.68rem;">Timeout / unreachable</div>
+        </div>
+      </div>
+      <div class="col-md-2 col-4">
+        <div class="p-2 rounded bg-dark border border-primary">
+          <div class="text-muted small">In Inventory</div>
+          <div class="fs-5 fw-bold text-primary">{{ matching_approved_inventory_count }}</div>
+          <div class="text-muted" style="font-size: 0.68rem;">Approved spec route</div>
+        </div>
+      </div>
+      <div class="col-md-2 col-4">
+        <div class="p-2 rounded bg-dark border border-warning">
+          <div class="text-muted small">Manual Review</div>
+          <div class="fs-5 fw-bold text-warning">{{ manual_review_count }}</div>
+          <div class="text-muted" style="font-size: 0.68rem;">Conflict or high uncertainty</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Security Severity Overview Cards -->
+<div class="row g-3 mb-4" id="riskFilterCards">
+  <div class="col-6 col-lg">
+    <a href="?risk=ALL" class="text-decoration-none">
+      <div class="stat-card-dashboard {% if risk_filter == 'ALL' or not risk_filter %}active-filter-card{% endif %}" style="border-top: 3px solid var(--accent);">
+        <div class="stat-icon-wrapper" style="background: rgba(99, 102, 241, 0.12);">
+          <i class="bi bi-braces" style="color: var(--accent);"></i>
+        </div>
+        <div class="stat-details">
+          <span class="stat-number">{{ total_endpoints }}</span>
+          <span class="stat-label-text">Total Endpoints</span>
+        </div>
+      </div>
+    </a>
+  </div>
+  <div class="col-6 col-lg">
+    <a href="?risk=CRITICAL" class="text-decoration-none">
+      <div class="stat-card-dashboard {% if risk_filter == 'CRITICAL' %}active-filter-card{% endif %}" style="border-top: 3px solid var(--danger);">
+        <div class="stat-icon-wrapper" style="background: rgba(239, 68, 68, 0.12);">
+          <i class="bi bi-exclamation-triangle" style="color: var(--danger);"></i>
+        </div>
+        <div class="stat-details">
+          <span class="stat-number">{{ critical_count }}</span>
+          <span class="stat-label-text">Critical Risk</span>
+        </div>
+      </div>
+    </a>
+  </div>
+  <div class="col-6 col-lg">
+    <a href="?risk=HIGH" class="text-decoration-none">
+      <div class="stat-card-dashboard {% if risk_filter == 'HIGH' %}active-filter-card{% endif %}" style="border-top: 3px solid #f97316;">
+        <div class="stat-icon-wrapper" style="background: rgba(249, 115, 22, 0.12);">
+          <i class="bi bi-exclamation-circle" style="color: #f97316;"></i>
+        </div>
+        <div class="stat-details">
+          <span class="stat-number">{{ high_count }}</span>
+          <span class="stat-label-text">High Risk</span>
+        </div>
+      </div>
+    </a>
+  </div>
+  <div class="col-6 col-lg">
+    <a href="?risk=MEDIUM" class="text-decoration-none">
+      <div class="stat-card-dashboard {% if risk_filter == 'MEDIUM' %}active-filter-card{% endif %}" style="border-top: 3px solid var(--warning);">
+        <div class="stat-icon-wrapper" style="background: rgba(245, 158, 11, 0.12);">
+          <i class="bi bi-shield-exclamation" style="color: var(--warning);"></i>
+        </div>
+        <div class="stat-details">
+          <span class="stat-number">{{ medium_count }}</span>
+          <span class="stat-label-text">Medium Risk</span>
+        </div>
+      </div>
+    </a>
+  </div>
+  <div class="col-6 col-lg">
+    <a href="?risk=LOW" class="text-decoration-none">
+      <div class="stat-card-dashboard {% if risk_filter == 'LOW' %}active-filter-card{% endif %}" style="border-top: 3px solid var(--success);">
+        <div class="stat-icon-wrapper" style="background: rgba(16, 185, 129, 0.12);">
+          <i class="bi bi-shield-check" style="color: var(--success);"></i>
+        </div>
+        <div class="stat-details">
+          <span class="stat-number">{{ low_count }}</span>
+          <span class="stat-label-text">Low Risk</span>
+        </div>
+      </div>
+    </a>
+  </div>
+</div>
+
+<!-- Charts Row -->
+<div class="row g-4 mb-4">
+  <div class="col-md-6">
+    <div class="card-dark">
+      <div class="card-header d-flex align-items-center gap-2">
+        <i class="bi bi-pie-chart" style="color: var(--accent);"></i>
+        <span>Security Risk Distribution</span>
+      </div>
+      <div class="card-body" style="height: 220px;">
+        <canvas id="riskChart" data-low="{{ low_count }}" data-medium="{{ medium_count }}" data-high="{{ high_count }}"
+          data-critical="{{ critical_count }}" height="180"></canvas>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-6">
+    <div class="card-dark">
+      <div class="card-header d-flex align-items-center gap-2">
+        <i class="bi bi-bar-chart" style="color: var(--accent);"></i>
+        <span>Evidence Source Distribution</span>
+      </div>
+      <div class="card-body" style="height: 220px;">
+        <canvas id="sourceChart" data-wayback="{{ wayback_count }}" data-javascript="{{ js_count }}"
+          data-ct-logs="{{ ct_count }}" height="180"></canvas>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Search & Multi-Filter Control Panel -->
+<div class="card-dark mb-4">
+  <div class="card-header d-flex justify-content-between align-items-center">
+    <div class="d-flex align-items-center gap-2">
+      <i class="bi bi-funnel" style="color: var(--accent);"></i>
+      <span class="fw-bold">Search & Filter Discovered Endpoints</span>
+    </div>
+    <span class="badge bg-secondary bg-opacity-25 text-light px-2 py-1">{{ page_obj.paginator.count }} matching endpoints</span>
+  </div>
+  <div class="card-body p-3">
+    <form method="get" class="row g-2 align-items-center">
+      <!-- Search Box -->
+      <div class="col-lg-3 col-md-6">
+        <div class="input-group input-group-sm">
+          <span class="input-group-text bg-dark text-muted border-secondary"><i class="bi bi-search"></i></span>
+          <input type="text" name="search" class="form-control bg-dark text-light border-secondary" placeholder="Search path or URL..." value="{{ search_query }}">
+        </div>
+      </div>
+
+      <!-- Hostname Filter -->
+      <div class="col-lg-2 col-md-3 col-6">
+        <input type="text" name="hostname" class="form-control form-control-sm bg-dark text-light border-secondary" placeholder="Hostname filter..." value="{% if hostname_filter != 'ALL' %}{{ hostname_filter }}{% endif %}">
+      </div>
+
+      <!-- Lifecycle Filter -->
+      <div class="col-lg-2 col-md-3 col-6">
+        <select name="lifecycle" class="form-select form-select-sm bg-dark text-light border-secondary">
+          <option value="ALL">All Lifecycle</option>
+          <option value="REGISTERED_API" {% if lifecycle_filter == 'REGISTERED_API' %}selected{% endif %}>Registered API</option>
+          <option value="SHADOW_API" {% if lifecycle_filter == 'SHADOW_API' %}selected{% endif %}>Shadow API</option>
+          <option value="ZOMBIE_API" {% if lifecycle_filter == 'ZOMBIE_API' %}selected{% endif %}>Zombie API</option>
+          <option value="UNVERIFIED_CANDIDATE" {% if lifecycle_filter == 'UNVERIFIED_CANDIDATE' %}selected{% endif %}>Unverified Candidate</option>
+        </select>
+      </div>
+
+      <!-- Method Filter -->
+      <div class="col-lg-1 col-md-3 col-6">
+        <select name="method" class="form-select form-select-sm bg-dark text-light border-secondary">
+          <option value="ALL">Method</option>
+          <option value="GET" {% if method_filter == 'GET' %}selected{% endif %}>GET</option>
+          <option value="POST" {% if method_filter == 'POST' %}selected{% endif %}>POST</option>
+          <option value="PUT" {% if method_filter == 'PUT' %}selected{% endif %}>PUT</option>
+          <option value="DELETE" {% if method_filter == 'DELETE' %}selected{% endif %}>DELETE</option>
+          <option value="PATCH" {% if method_filter == 'PATCH' %}selected{% endif %}>PATCH</option>
+        </select>
+      </div>
+
+      <!-- Activity Status Filter -->
+      <div class="col-lg-2 col-md-3 col-6">
+        <select name="activity" class="form-select form-select-sm bg-dark text-light border-secondary">
+          <option value="ALL">All Activity</option>
+          <option value="ACTIVE" {% if activity_filter == 'ACTIVE' or activity_filter == 'VERIFIED_ACTIVE' %}selected{% endif %}>Active Traffic</option>
+          <option value="INACTIVE" {% if activity_filter == 'INACTIVE' or activity_filter == 'VERIFIED_INACTIVE' %}selected{% endif %}>Inactive (404)</option>
+          <option value="UNCHECKED" {% if activity_filter == 'UNCHECKED' %}selected{% endif %}>Unchecked / Passive</option>
+        </select>
+      </div>
+
+      <!-- Inventory Filter -->
+      <div class="col-lg-2 col-md-3 col-6">
+        <select name="inventory" class="form-select form-select-sm bg-dark text-light border-secondary">
+          <option value="ALL">All Inventory</option>
+          <option value="MATCHED" {% if inventory_filter == 'MATCHED' %}selected{% endif %}>Matched Specification</option>
+          <option value="UNLISTED" {% if inventory_filter == 'UNLISTED' %}selected{% endif %}>Unlisted in Catalog</option>
+          <option value="DEPRECATED" {% if inventory_filter == 'DEPRECATED' %}selected{% endif %}>Deprecated Historical</option>
+          <option value="INCOMPLETE" {% if inventory_filter == 'INCOMPLETE' or inventory_filter == 'UNAVAILABLE' %}selected{% endif %}>Incomplete / Missing</option>
+        </select>
+      </div>
+
+      <!-- Evidence Source Filter -->
+      <div class="col-lg-2 col-md-3 col-6">
+        <select name="source" class="form-select form-select-sm bg-dark text-light border-secondary">
+          <option value="ALL">All Sources</option>
+          <option value="wayback" {% if source_filter == 'wayback' %}selected{% endif %}>Wayback</option>
+          <option value="javascript" {% if source_filter == 'javascript' %}selected{% endif %}>JavaScript</option>
+          <option value="ct_logs" {% if source_filter == 'ct_logs' %}selected{% endif %}>CT Logs</option>
+          <option value="server_log" {% if source_filter == 'server_log' %}selected{% endif %}>Server Log</option>
+          <option value="pcap" {% if source_filter == 'pcap' %}selected{% endif %}>PCAP Capture</option>
+          <option value="dns" {% if source_filter == 'dns' %}selected{% endif %}>DNS Records</option>
+        </select>
+      </div>
+
+      <!-- Risk Level Filter -->
+      <div class="col-lg-2 col-md-3 col-6">
+        <select name="risk" class="form-select form-select-sm bg-dark text-light border-secondary">
+          <option value="ALL">All Risk Levels</option>
+          <option value="CRITICAL" {% if risk_filter == 'CRITICAL' %}selected{% endif %}>Critical Risk</option>
+          <option value="HIGH" {% if risk_filter == 'HIGH' %}selected{% endif %}>High Risk</option>
+          <option value="MEDIUM" {% if risk_filter == 'MEDIUM' %}selected{% endif %}>Medium Risk</option>
+          <option value="LOW" {% if risk_filter == 'LOW' %}selected{% endif %}>Low Risk</option>
+        </select>
+      </div>
+
+      <!-- Quality Filter -->
+      <div class="col-lg-2 col-md-3 col-6">
+        <select name="quality" class="form-select form-select-sm bg-dark text-light border-secondary">
+          <option value="ALL">All Quality</option>
+          <option value="HIGH" {% if quality_filter == 'HIGH' %}selected{% endif %}>High (>=0.7)</option>
+          <option value="MEDIUM" {% if quality_filter == 'MEDIUM' %}selected{% endif %}>Med (0.4-0.7)</option>
+          <option value="LOW" {% if quality_filter == 'LOW' %}selected{% endif %}>Low (&lt;0.4)</option>
+        </select>
+      </div>
+
+      <!-- Page Size and Actions -->
+      <div class="col-lg-2 col-md-3 col-6 d-flex gap-1">
+        <select name="page_size" class="form-select form-select-sm bg-dark text-light border-secondary" style="width: 70px;">
+          <option value="10" {% if page_size == 10 %}selected{% endif %}>10</option>
+          <option value="25" {% if page_size == 25 %}selected{% endif %}>25</option>
+          <option value="50" {% if page_size == 50 %}selected{% endif %}>50</option>
+          <option value="100" {% if page_size == 100 %}selected{% endif %}>100</option>
+        </select>
+        <button type="submit" class="btn btn-sm btn-primary" style="background: var(--accent); border-color: var(--accent);" title="Apply Filters">
+          <i class="bi bi-filter"></i> Apply
+        </button>
+        {% if search_query or lifecycle_filter != 'ALL' or hostname_filter != 'ALL' and hostname_filter or method_filter != 'ALL' and method_filter or activity_filter != 'ALL' or inventory_filter != 'ALL' and inventory_filter or risk_filter != 'ALL' or quality_filter != 'ALL' or source_filter != 'ALL' or page_size != 25 %}
+        <a href="{% url 'scanner:dashboard' scan.id %}" class="btn btn-sm btn-outline-danger" title="Clear Filters">
+          <i class="bi bi-x-lg"></i>
+        </a>
+        {% endif %}
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- DEDICATED SECTION: API ENDPOINT CLASSIFICATION -->
+<div class="card-dark mb-4" id="endpointClassificationSection">
+  <div class="card-header d-flex justify-content-between align-items-center">
+    <div class="d-flex align-items-center gap-2">
+      <i class="bi bi-diagram-3-fill" style="color: var(--accent);"></i>
+      <span class="fs-6 fw-bold">API Endpoint Classification</span>
+    </div>
+    <div class="d-flex align-items-center gap-2">
+      <span class="text-muted small">Showing page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }} ({{ page_obj.paginator.count }} total endpoints) &nbsp;·&nbsp; Reconciled: <span class="text-light font-monospace">{% if latest_reconciliation_timestamp %}{{ latest_reconciliation_timestamp|date:"Y-m-d H:i" }}{% else %}Pending{% endif %}</span></span>
+    </div>
+  </div>
+  <div class="card-body p-0">
+    {% if endpoints %}
+    <div class="table-responsive">
+      <table class="table table-dark-custom table-hover align-middle mb-0" id="classificationTable">
+        <thead>
+          <tr>
+            <th style="min-width: 240px;">1. Endpoint URL</th>
+            <th style="min-width: 130px;">2. Hostname</th>
+            <th style="width: 75px;">3. Method</th>
+            <th style="min-width: 140px;">4. Lifecycle</th>
+            <th style="min-width: 100px;">5. Severity</th>
+            <th style="width: 90px;" title="Bayesian Likelihood-Ratio Posterior Probability P(Shadow | Evidence)">6. Bayes P(S|E)</th>
+            <th style="width: 95px;" title="Dempster-Shafer Pignistic Probability BetP(Shadow) = Bel(Shadow) + 0.5 * m(&Theta;)">7. DS BetP(S)</th>
+            <th style="width: 75px;" title="Evidence Quality Dimension Score (0.00 - 1.00)">8. Quality</th>
+            <th style="min-width: 120px;">9. Verification</th>
+            <th style="width: 75px;" title="Count of independent evidence sources">10. Sources</th>
+            <th style="width: 80px;" class="text-end">11. Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for ep in endpoints %}
+          <tr class="endpoint-main-row" id="row-{{ ep.id }}">
+            <!-- 1. Endpoint URL -->
+            <td>
+              <div class="d-flex align-items-center gap-1">
+                <code class="endpoint-path text-light" style="font-size: 0.85rem; word-break: break-all;">{{ ep.safe_path|default:ep.path }}</code>
+                {% if ep.risk.is_anomaly %}
+                <span title="Flagged anomalous traffic (Isolation Forest)" style="color: #ef4444; font-size: 0.8rem;">🔴</span>
+                {% endif %}
+              </div>
+              <div class="text-muted small" style="font-size: 0.72rem; word-break: break-all;">
+                {{ ep.safe_full_url|default:ep.full_url }}
+              </div>
+            </td>
+
+            <!-- 2. Hostname -->
+            <td>
+              <code style="color: #93c5fd; font-size: 0.80rem;">{{ ep.hostname }}</code>
+            </td>
+
+            <!-- 3. HTTP Method -->
+            <td>
+              <span class="method-badge method-{{ ep.http_method|lower|default:'unknown' }}">{{ ep.http_method|default:"GET" }}</span>
+            </td>
+
+            <!-- 4. Lifecycle Classification Badge -->
+            <td>
+              {% if ep.risk.lifecycle_category == 'REGISTERED_API' %}
+                <span class="badge bg-success bg-opacity-25 text-success border border-success px-2 py-1" style="font-size: 0.72rem;">
+                  <i class="bi bi-patch-check me-1"></i>REGISTERED_API
+                </span>
+                <div class="text-muted small mt-1" style="font-size: 0.68rem;">
+                  Matched Spec {% if ep.risk.inventory_version %}(v{{ ep.risk.inventory_version }}){% endif %}
+                </div>
+              {% elif ep.risk.lifecycle_category == 'SHADOW_API' %}
+                <span class="badge bg-danger bg-opacity-25 text-danger border border-danger px-2 py-1" style="font-size: 0.72rem;">
+                  <i class="bi bi-incognito me-1"></i>SHADOW_API
+                </span>
+                <div class="text-danger small mt-1" style="font-size: 0.68rem;">Unlisted in Spec</div>
+              {% elif ep.risk.lifecycle_category == 'ZOMBIE_API' %}
+                <span class="badge bg-warning bg-opacity-25 text-warning border border-warning px-2 py-1" style="font-size: 0.72rem;">
+                  <i class="bi bi-hourglass-bottom me-1"></i>ZOMBIE_API
+                </span>
+                <div class="text-warning small mt-1" style="font-size: 0.68rem;">Deprecated Route</div>
+              {% else %}
+                <span class="badge bg-secondary bg-opacity-25 text-secondary border border-secondary px-2 py-1" style="font-size: 0.72rem;">
+                  <i class="bi bi-question-circle me-1"></i>UNVERIFIED_CANDIDATE
+                </span>
+                <div class="text-muted small mt-1" style="font-size: 0.68rem;">Unverified Candidate</div>
+              {% endif %}
+            </td>
+
+            <!-- 5. Security Risk Severity (Separate from Lifecycle!) -->
+            <td>
+              {% if ep.risk.risk_level == 'CRITICAL' %}
+                <span class="badge-critical">CRITICAL</span>
+              {% elif ep.risk.risk_level == 'HIGH' %}
+                <span class="badge-high">HIGH</span>
+              {% elif ep.risk.risk_level == 'MEDIUM' %}
+                <span class="badge-medium">MEDIUM</span>
+              {% elif ep.risk.risk_level == 'LOW' %}
+                <span class="badge-low">LOW</span>
+              {% else %}
+                <span class="text-muted">—</span>
+              {% endif %}
+              <div class="text-muted" style="font-size: 0.70rem; font-family: var(--font-mono, monospace);">
+                Score: {{ ep.risk.risk_score|floatformat:1 }}
+              </div>
+            </td>
+
+            <!-- 6. Bayesian Probability -->
+            <td>
+              {% if ep.risk.confidence_score %}
+              <span class="badge {% if ep.risk.confidence_score >= 80 %}bg-danger{% elif ep.risk.confidence_score >= 50 %}bg-warning text-dark{% else %}bg-secondary{% endif %}" style="font-size: 0.75rem; font-family: var(--font-mono, monospace);">
+                {{ ep.risk.confidence_score|floatformat:0 }}%
+              </span>
+              {% else %}
+              <span class="text-muted" style="font-size: 0.75rem;">15%</span>
+              {% endif %}
+            </td>
+
+            <!-- 7. Dempster-Shafer Probability -->
+            <td>
+              {% if ep.risk.ds_confidence_score %}
+              <span class="badge {% if ep.risk.ds_confidence_score >= 80 %}bg-danger{% elif ep.risk.ds_confidence_score >= 50 %}bg-warning text-dark{% else %}bg-secondary{% endif %}" style="font-size: 0.75rem; font-family: var(--font-mono, monospace);">
+                {{ ep.risk.ds_confidence_score|floatformat:0 }}%
+              </span>
+              {% else %}
+              <span class="text-muted" style="font-size: 0.75rem;">15%</span>
+              {% endif %}
+            </td>
+
+            <!-- 8. Evidence Quality Score -->
+            <td>
+              <span class="badge bg-dark border border-secondary" style="font-family: var(--font-mono, monospace); font-size: 0.75rem;">
+                {{ ep.risk.evidence_quality_score|floatformat:2|default:"0.50" }}
+              </span>
+            </td>
+
+            <!-- 9. Verification Status (5-State Model) -->
+            <td>
+              {% if ep.verification_status == 'CONFIRMED_ACTIVE' or ep.is_active is True and not ep.verification_status %}
+                <span class="badge bg-success bg-opacity-25 text-success border border-success" style="font-size: 0.70rem;" title="Confirmed active via HTTP probe response">
+                  <i class="bi bi-check2-circle me-1"></i>Active ({{ ep.response_code|default:'200' }})
+                </span>
+              {% elif ep.verification_status == 'LIKELY_ACTIVE' %}
+                <span class="badge bg-info bg-opacity-25 text-info border border-info" style="font-size: 0.70rem;" title="Likely active via structured route-specific response">
+                  <i class="bi bi-shield-check me-1"></i>Likely Active ({{ ep.response_code }})
+                </span>
+              {% elif ep.verification_status == 'INACTIVE' or ep.is_active is False and not ep.verification_status %}
+                <span class="badge bg-danger bg-opacity-25 text-danger border border-danger" style="font-size: 0.70rem;" title="Inactive endpoint (confirmed 404/gone)">
+                  <i class="bi bi-x-circle me-1"></i>Inactive ({{ ep.response_code|default:'404' }})
+                </span>
+              {% elif ep.verification_status == 'AMBIGUOUS' %}
+                <span class="badge bg-warning bg-opacity-25 text-warning border border-warning" style="font-size: 0.70rem;" title="Ambiguous response (generic error or rate-limited)">
+                  <i class="bi bi-exclamation-triangle me-1"></i>Ambiguous ({{ ep.response_code }})
+                </span>
+              {% else %}
+                <span class="badge bg-secondary bg-opacity-25 text-secondary border border-secondary" style="font-size: 0.70rem;" title="Unverified candidate / unprobed or probe timed out">
+                  <i class="bi bi-clock-history me-1"></i>Unverified
+                </span>
+              {% endif %}
+              <div class="text-muted small mt-1 font-monospace" style="font-size: 0.68rem;" title="Last Observed Timestamp">
+                <i class="bi bi-clock me-1"></i>{% if ep.last_seen %}{{ ep.last_seen|date:"Y-m-d H:i" }}{% else %}—{% endif %}
+              </div>
+            </td>
+
+            <!-- 10. Evidence-Source Count -->
+            <td class="text-center">
+              <span class="badge bg-dark border border-primary text-light px-2" style="font-family: var(--font-mono, monospace); font-size: 0.75rem;">
+                {{ ep.risk.sources_count|default:1 }}
+              </span>
+            </td>
+
+            <!-- 11. Details/Action Button (Present on EVERY endpoint) -->
+            <td class="text-end text-nowrap">
+              <button class="btn btn-sm btn-outline-info" type="button" data-bs-toggle="collapse" data-bs-target="#endpoint-detail-{{ ep.id }}" aria-expanded="false" aria-controls="endpoint-detail-{{ ep.id }}" title="Inspect Full 5-Section Diagnostics">
+                <i class="bi bi-chevron-down"></i> Inspect
+              </button>
+              <a href="{% url 'scanner:endpoint_detail' scan.id ep.id %}" class="btn btn-sm btn-outline-primary ms-1" title="Open full 11-section explainability page">
+                <i class="bi bi-box-arrow-up-right"></i> Detail
+              </a>
+            </td>
+          </tr>
+
+          <!-- UNIVERSAL EXPANDABLE ENDPOINT DETAILS ROW -->
+          <tr class="endpoint-detail-collapse-row">
+            <td colspan="11" class="p-0 border-0">
+              <div class="collapse" id="endpoint-detail-{{ ep.id }}">
+                <div class="p-4" style="background-color: #0b1120; border-top: 1px solid var(--border-color); border-bottom: 2px solid var(--accent);">
+
+                  <!-- Section A: Endpoint Information -->
+                  <div class="mb-4">
+                    <div class="d-flex align-items-center gap-2 mb-2 pb-1 border-bottom border-secondary">
+                      <span class="badge bg-primary" style="font-size: 0.72rem;">SECTION A</span>
+                      <h6 class="text-light fw-bold mb-0">Endpoint Network & Topology Information</h6>
+                    </div>
+                    <div class="row g-2" style="font-size: 0.82rem;">
+                      <div class="col-md-6">
+                        <div class="p-2 rounded bg-dark border border-secondary">
+                          <span class="text-muted d-block">Complete Runtime URL:</span>
+                          <code class="text-light fw-bold" style="word-break: break-all;">{{ ep.safe_full_url|default:ep.full_url }}</code>
+                        </div>
+                      </div>
+                      <div class="col-md-3">
+                        <div class="p-2 rounded bg-dark border border-secondary">
+                          <span class="text-muted d-block">Target Hostname:</span>
+                          <code class="text-info">{{ ep.hostname }}</code>
+                        </div>
+                      </div>
+                      <div class="col-md-3">
+                        <div class="p-2 rounded bg-dark border border-secondary">
+                          <span class="text-muted d-block">HTTP Method & Status:</span>
+                          <span class="method-badge method-{{ ep.http_method|lower|default:'unknown' }}">{{ ep.http_method|default:"GET" }}</span>
+                          <span class="ms-2 text-light font-monospace">{{ ep.response_code|default:"Unchecked (No Probe)" }}</span>
+                        </div>
+                      </div>
+                      <div class="col-md-4">
+                        <div class="p-2 rounded bg-dark border border-secondary">
+                          <span class="text-muted d-block">Normalized Route Template:</span>
+                          <code class="text-warning">{{ ep.safe_path|default:ep.path }}</code>
+                        </div>
+                      </div>
+                      <div class="col-md-4">
+                        <div class="p-2 rounded bg-dark border border-secondary">
+                          <span class="text-muted d-block">First Sighted Timestamp:</span>
+                          <span class="text-light">{{ ep.first_seen|date:"M d, Y H:i:s"|default:ep.discovered_at|date:"M d, Y H:i:s" }}</span>
+                        </div>
+                      </div>
+                      <div class="col-md-4">
+                        <div class="p-2 rounded bg-dark border border-secondary">
+                          <span class="text-muted d-block">Last Sighted Timestamp:</span>
+                          <span class="text-light">{{ ep.last_seen|date:"M d, Y H:i:s"|default:"Recent scan" }}</span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- Section B: Lifecycle Decision & Catalog Grounding -->
+                  <div class="mb-4">
+                    <div class="d-flex align-items-center gap-2 mb-2 pb-1 border-bottom border-secondary">
+                      <span class="badge bg-success" style="font-size: 0.72rem;">SECTION B</span>
+                      <h6 class="text-light fw-bold mb-0">API Lifecycle Classification Decision & Justification</h6>
+                    </div>
+                    <div class="p-3 rounded" style="background: rgba(15, 23, 42, 0.7); border-left: 4px solid {% if ep.risk.lifecycle_category == 'REGISTERED_API' %}#10b981{% elif ep.risk.lifecycle_category == 'SHADOW_API' %}#ef4444{% elif ep.risk.lifecycle_category == 'ZOMBIE_API' %}#f59e0b{% else %}#64748b{% endif %};">
+                      <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span class="fw-bold fs-6 {% if ep.risk.lifecycle_category == 'REGISTERED_API' %}text-success{% elif ep.risk.lifecycle_category == 'SHADOW_API' %}text-danger{% elif ep.risk.lifecycle_category == 'ZOMBIE_API' %}text-warning{% else %}text-secondary{% endif %}">
+                          {{ ep.risk.lifecycle_category }}
+                        </span>
+                        <span class="badge bg-dark border border-secondary" style="font-size: 0.75rem;">Grounded Ground-Truth Decision</span>
+                      </div>
+                      <p class="text-light mb-2" style="font-size: 0.88rem; line-height: 1.5;">
+                        {{ ep.risk.lifecycle_explanation|default:"Assessed against imported specification catalog and multi-source active verification signals." }}
+                      </p>
+                      {% if ep.risk.lifecycle_category == 'UNVERIFIED_CANDIDATE' %}
+                      <div class="text-warning small d-flex align-items-center gap-1 mt-2">
+                        <i class="bi bi-info-circle-fill"></i>
+                        <span>Historical evidence only; endpoint has not been verified active in live production traffic or compared against an approved OpenAPI baseline.</span>
+                      </div>
+                      {% endif %}
+                    </div>
+                  </div>
+
+                  <!-- Section C: Evidence Provenance & Observation Footprint -->
+                  <div class="mb-4">
+                    <div class="d-flex align-items-center gap-2 mb-2 pb-1 border-bottom border-secondary">
+                      <span class="badge bg-info text-dark" style="font-size: 0.72rem;">SECTION C</span>
+                      <h6 class="text-light fw-bold mb-0">Evidence Provenance & Multi-Source Observation Records</h6>
+                    </div>
+                    {% if ep.safe_evidence_rows %}
+                    <div class="table-responsive">
+                      <table class="table table-sm table-dark table-bordered mb-0" style="font-size: 0.78rem;">
+                        <thead class="table-secondary text-dark">
+                          <tr>
+                            <th>Source</th>
+                            <th>Evidence Type</th>
+                            <th>Observed At</th>
+                            <th>Ingested At</th>
+                            <th>Verification Status</th>
+                            <th>Quality Dimensions (F / P / V / C / R)</th>
+                            <th>Reference / Provenance URL</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {% for ev in ep.safe_evidence_rows %}
+                          <tr>
+                            <td><span class="badge bg-dark border border-secondary">{{ ev.source_type|upper }}</span></td>
+                            <td><code>{{ ev.evidence_type }}</code></td>
+                            <td>{{ ev.observed_at|date:"Y-m-d H:i"|default:"—" }}</td>
+                            <td>{{ ev.collected_at|date:"Y-m-d H:i" }}</td>
+                            <td>
+                              <span class="badge {% if ev.verification_status == 'ACTIVE_CONFIRMED' %}bg-success{% elif ev.verification_status == 'INACTIVE_TIMEOUT' %}bg-danger{% else %}bg-secondary{% endif %}">
+                                {{ ev.verification_status }}
+                              </span>
+                            </td>
+                            <td>
+                              <span class="font-monospace text-info">
+                                {% if ev.quality_scores %}
+                                Fresh: {{ ev.quality_scores.freshness|floatformat:2|default:"1.00" }} |
+                                Prov: {{ ev.quality_scores.provenance|floatformat:2|default:"0.80" }} |
+                                Verif: {{ ev.quality_scores.verification|floatformat:2|default:"0.50" }} |
+                                Corrob: {{ ev.quality_scores.corroboration|floatformat:2|default:"1.00" }} |
+                                Rel: {{ ev.quality_scores.query_reliability|floatformat:2|default:"1.00" }}
+                                (Overall: <strong>{{ ev.quality_scores.overall_q|floatformat:2 }}</strong>)
+                                {% else %}
+                                Q: {{ ep.risk.evidence_quality_score|floatformat:2 }}
+                                {% endif %}
+                              </span>
+                            </td>
+                            <td>
+                              {% if ev.safe_href %}
+                              <a href="{{ ev.safe_href }}" target="_blank" rel="noopener noreferrer" class="text-truncate d-inline-block text-info" style="max-width: 200px;">
+                                {{ ev.safe_source_url }}
+                              </a>
+                              {% elif ev.safe_source_url %}
+                              <span class="text-truncate d-inline-block text-muted" style="max-width: 200px;">{{ ev.safe_source_url }}</span>
+                              {% else %}
+                              <span class="text-muted">{{ ev.safe_notes|default:"Internal observation"|truncatechars:35 }}</span>
+                              {% endif %}
+                            </td>
+                          </tr>
+                          {% endfor %}
+                        </tbody>
+                      </table>
+                    </div>
+                    {% else %}
+                    <div class="p-3 bg-dark rounded border border-secondary text-muted small">
+                      Single-source discovery record ({{ ep.source|upper }}). Ingested during initial domain reconnaissance sweep.
+                    </div>
+                    {% endif %}
+                  </div>
+
+                  <!-- Section D: Comparative Fusion Results (Bayesian vs. Dempster-Shafer) -->
+                  <div class="mb-4">
+                    <div class="d-flex align-items-center gap-2 mb-2 pb-1 border-bottom border-secondary">
+                      <span class="badge bg-warning text-dark" style="font-size: 0.72rem;">SECTION D</span>
+                      <h6 class="text-light fw-bold mb-0">Comparative Fusion Matrix: Bayesian vs. Dempster-Shafer</h6>
+                    </div>
+                    <div class="row g-3">
+                      <!-- Bayesian Column -->
+                      <div class="col-md-6">
+                        <div class="p-3 rounded bg-dark border border-primary h-100">
+                          <div class="d-flex justify-content-between align-items-center mb-2">
+                            <span class="text-primary fw-bold"><i class="bi bi-calculator me-1"></i>Bayesian Likelihood-Ratio Model</span>
+                            <span class="badge bg-primary bg-opacity-25 text-primary">Probabilistic Model</span>
+                          </div>
+                          <div class="d-flex justify-content-between small text-muted mb-1">
+                            <span>Prior Probability P(Shadow):</span>
+                            <span class="text-light font-monospace">0.15 (15.0%)</span>
+                          </div>
+                          <div class="d-flex justify-content-between small text-muted mb-1">
+                            <span>Posterior Log-Odds:</span>
+                            <span class="text-light font-monospace">{{ ep.risk.bayesian_log_odds|floatformat:3|default:"0.000" }}</span>
+                          </div>
+                          <div class="d-flex justify-content-between small text-muted mb-2">
+                            <span class="fw-semibold text-primary">Primary Probability P(Shadow | Evidence):</span>
+                            <span class="text-light fw-bold font-monospace fs-6">{{ ep.risk.confidence_score|floatformat:1 }}% <small class="text-muted">({{ ep.risk.bayesian_prob|floatformat:4 }})</small></span>
+                          </div>
+                          <div class="p-2 rounded" style="background: rgba(30, 41, 59, 0.5); font-size: 0.75rem; color: #cbd5e1;">
+                            <em>Methodology:</em> Updates prior odds through cumulative product of quality-discounted likelihood ratios \(\Lambda_i^{q_i}\). Assumes conditional independence between observed sources. Primary comparable metric is posterior probability \(P(\text{Shadow} \mid \text{Evidence})\).
+                          </div>
+                        </div>
+                      </div>
+
+                      <!-- Dempster-Shafer Column -->
+                      <div class="col-md-6">
+                        <div class="p-3 rounded bg-dark border border-info h-100">
+                          <div class="d-flex justify-content-between align-items-center mb-2">
+                            <span class="text-info fw-bold"><i class="bi bi-diagram-3 me-1"></i>Dempster-Shafer Evidential Model</span>
+                            <span class="badge bg-info bg-opacity-25 text-info">Belief Function Model</span>
+                          </div>
+                          <div class="d-flex justify-content-between small text-muted mb-1">
+                            <span class="fw-semibold text-info">Primary Probability BetP(Shadow):</span>
+                            <span class="text-light fw-bold font-monospace fs-6">{{ ep.risk.ds_confidence_score|floatformat:1 }}% <small class="text-muted">({{ ep.risk.ds_pignistic_prob|floatformat:4 }})</small></span>
+                          </div>
+                          <div class="d-flex justify-content-between small text-muted mb-1">
+                            <span>Belief Bound Bel(Shadow):</span>
+                            <span class="text-light font-monospace">{{ ep.risk.ds_belief_prob|floatformat:4 }}</span>
+                          </div>
+                          <div class="d-flex justify-content-between small text-muted mb-1">
+                            <span>Plausibility Bound Pl(Shadow):</span>
+                            <span class="text-light font-monospace">{{ ep.risk.ds_plausibility_prob|floatformat:4 }}</span>
+                          </div>
+                          <div class="d-flex justify-content-between small text-muted mb-1">
+                            <span>Epistemic Uncertainty Mass m(&Theta;):</span>
+                            <span class="text-light font-monospace">{{ ep.risk.ds_uncertainty|floatformat:4|default:"0.1000" }}</span>
+                          </div>
+                          <div class="d-flex justify-content-between small text-muted mb-2">
+                            <span>Evidential Conflict Measure K:</span>
+                            <span class="{% if ep.risk.ds_conflict_k >= 0.40 %}text-warning fw-bold{% else %}text-light{% endif %} font-monospace">
+                              {{ ep.risk.ds_conflict_k|floatformat:4|default:"0.0000" }}
+                            </span>
+                          </div>
+                          <div class="p-2 rounded" style="background: rgba(30, 41, 59, 0.5); font-size: 0.75rem; color: #cbd5e1;">
+                            <em>Methodology:</em> Assigns belief masses under reliability discounting. Primary comparable metric is pignistic probability \(BetP(\text{Shadow}) = Bel(S) + 0.5 \cdot m(\Theta)\). The interval \([Bel(S), Pl(S)]\) bounds the unknown true probability.
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- Section E: Security Risk Score & Threat Vectors -->
+                  <div>
+                    <div class="d-flex align-items-center gap-2 mb-2 pb-1 border-bottom border-secondary">
+                      <span class="badge bg-danger" style="font-size: 0.72rem;">SECTION E</span>
+                      <h6 class="text-light fw-bold mb-0">Security Risk Severity & Exploit Factors</h6>
+                    </div>
+                    <div class="p-3 rounded bg-dark border border-secondary mb-2">
+                      <div class="d-flex justify-content-between align-items-center mb-2">
+                        <div>
+                          <span class="text-muted small me-2">Risk Severity:</span>
+                          {% if ep.risk.risk_level == 'CRITICAL' %}<span class="badge-critical">CRITICAL</span>
+                          {% elif ep.risk.risk_level == 'HIGH' %}<span class="badge-high">HIGH</span>
+                          {% elif ep.risk.risk_level == 'MEDIUM' %}<span class="badge-medium">MEDIUM</span>
+                          {% elif ep.risk.risk_level == 'LOW' %}<span class="badge-low">LOW</span>{% endif %}
+                          <span class="ms-2 fw-bold text-light font-monospace">{{ ep.risk.risk_score|floatformat:1 }}/100</span>
+                        </div>
+                        <span class="badge bg-secondary bg-opacity-25 text-light" style="font-size: 0.72rem;">
+                          Exploitability &times; Sensitivity
+                        </span>
+                      </div>
+                      <p class="text-muted small mb-2">
+                        <strong>Important:</strong> Security risk severity represents potential technical impact and vulnerability exposure, strictly distinct from the Bayesian/DS probability of whether the API is unsanctioned.
+                      </p>
+                      <div class="text-light small">
+                        <strong>Risk Explanation:</strong> {{ ep.risk.detailed_reason|default:ep.risk.explanation|default:"No risk factors identified." }}
+                      </div>
+                      {% if ep.risk.owasp_category %}
+                      <div class="mt-2 text-info small">
+                        <strong>OWASP API Security Top 10:</strong> <span class="badge bg-dark border border-info">{{ ep.risk.owasp_category }}</span>
+                        {% if ep.risk.owasp_inferred %}<span class="text-muted ms-1">(inferred from pattern matching)</span>{% endif %}
+                      </div>
+                      {% endif %}
+                    </div>
+
+                    {% if ep.risk.ai_threat_report %}
+                    <div class="p-3 rounded bg-dark border border-success mt-2">
+                      <div class="d-flex align-items-center gap-1 mb-1">
+                        <i class="bi bi-robot text-success"></i>
+                        <strong class="text-light small">AI SOC Threat Analysis (Gemini):</strong>
+                      </div>
+                      <div class="text-muted" style="font-size: 0.82rem; line-height: 1.5;">
+                        {{ ep.risk.ai_threat_report|linebreaksbr }}
+                      </div>
+                    </div>
+                    {% endif %}
+                  </div>
+
+                </div>
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    {% if total_endpoints == 0 %}
+    <div class="p-5 text-center text-muted">
+      <div class="fs-1 text-secondary mb-3"><i class="bi bi-inbox"></i></div>
+      <h5 class="text-light">No Discovered Endpoints Found for this Scan</h5>
+      <p class="small text-muted mb-3" style="max-width: 500px; margin: 0 auto;">
+        This scan target currently has no discovered endpoints. Ingest packet captures (PCAP), upload server traffic logs, or import evidence to populate endpoints.
+      </p>
+      <div>
+        <a href="{% url 'scanner:upload_logs' %}" class="btn btn-sm btn-primary me-2"><i class="bi bi-upload me-1"></i> Upload Traffic Logs</a>
+        <a href="{% url 'scanner:upload_evidence' %}?scan_id={{ scan.id }}" class="btn btn-sm btn-outline-info me-2"><i class="bi bi-diagram-3 me-1"></i> Upload Connector Evidence</a>
+        <a href="{% url 'scanner:inventory_upload' %}?scan_id={{ scan.id }}" class="btn btn-sm btn-outline-warning"><i class="bi bi-journal-plus me-1"></i> Import OpenAPI Baseline</a>
+      </div>
+    </div>
+    {% else %}
+    <div class="p-5 text-center text-muted">
+      <div class="fs-2 mb-2"><i class="bi bi-search"></i></div>
+      <h6 class="text-light">No endpoints match your current filter criteria</h6>
+      <p class="small mb-3">Try clearing search filters or selecting "All Lifecycle" to view all discovered endpoints.</p>
+      <a href="{% url 'scanner:dashboard' scan.id %}" class="btn btn-sm btn-outline-secondary">Reset All Filters</a>
+    </div>
+    {% endif %}
+    {% endif %}
+  </div>
+
+  <!-- Pagination Controls -->
+  {% if page_obj.has_other_pages %}
+  <div class="card-footer" style="background: var(--bg-secondary); border-top: 1px solid var(--border-color); padding: 0.75rem 1.25rem;">
+    <nav aria-label="Endpoint pagination">
+      <ul class="pagination pagination-sm justify-content-center mb-0" style="gap: 0.25rem;">
+        {% if page_obj.has_previous %}
+        <li class="page-item">
+          <a class="page-link" href="?page={{ page_obj.previous_page_number }}{{ filter_params }}" style="background: var(--bg-tertiary); border-color: var(--border-color); color: var(--text-primary);">
+            <i class="bi bi-chevron-left"></i> Prev
+          </a>
+        </li>
+        {% endif %}
+
+        {% for num in page_obj.paginator.page_range %}
+        {% if page_obj.number == num %}
+        <li class="page-item active">
+          <span class="page-link" style="background: var(--accent); border-color: var(--accent); color: #fff;">{{ num }}</span>
+        </li>
+        {% elif num > page_obj.number|add:'-3' and num < page_obj.number|add:'3' %}
+        <li class="page-item">
+          <a class="page-link" href="?page={{ num }}{{ filter_params }}" style="background: var(--bg-tertiary); border-color: var(--border-color); color: var(--text-primary);">{{ num }}</a>
+        </li>
+        {% endif %}
+        {% endfor %}
+
+        {% if page_obj.has_next %}
+        <li class="page-item">
+          <a class="page-link" href="?page={{ page_obj.next_page_number }}{{ filter_params }}" style="background: var(--bg-tertiary); border-color: var(--border-color); color: var(--text-primary);">
+            Next <i class="bi bi-chevron-right"></i>
+          </a>
+        </li>
+        {% endif %}
+      </ul>
+      <p class="text-center text-muted mt-2 mb-0" style="font-size: 0.8rem;">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }} · {{ page_obj.paginator.count }} matching endpoints</p>
+    </nav>
+  </div>
+  {% endif %}
+</div>
+
+
+<!-- Reclassification Preview Modal -->
+<div class="modal fade" id="modalReclassifyPreview" tabindex="-1" aria-labelledby="modalReclassifyPreviewLabel" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered">
+    <div class="modal-content bg-dark text-light border border-secondary">
+      <div class="modal-header border-secondary">
+        <h5 class="modal-title" id="modalReclassifyPreviewLabel">
+          <i class="bi bi-eye text-warning me-2"></i>Lifecycle Reclassification Preview
+        </h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <div id="previewLoading" class="text-center py-4">
+          <div class="spinner-border text-warning" role="status"></div>
+          <p class="mt-2 text-muted">Simulating classification against current inventories...</p>
+        </div>
+        <div id="previewContent" style="display: none;">
+          <div class="alert alert-info py-2 small mb-3">
+            <span id="previewBaselineStatus"></span>
+          </div>
+          <div class="table-responsive mb-3">
+            <table class="table table-dark table-sm table-bordered text-center align-middle mb-0">
+              <thead>
+                <tr class="table-secondary text-dark">
+                  <th>Lifecycle Category</th>
+                  <th>Current Scored</th>
+                  <th>Projected Post-Reclassification</th>
+                  <th>Net Change</th>
+                </tr>
+              </thead>
+              <tbody id="previewComparisonRows">
+              </tbody>
+            </table>
+          </div>
+          <h6 class="text-muted small fw-bold text-uppercase mb-2">Sample Projected Endpoint Changes</h6>
+          <div class="table-responsive" style="max-height: 220px; overflow-y: auto;">
+            <table class="table table-dark table-striped table-sm text-start" style="font-size: 0.8rem;">
+              <thead>
+                <tr>
+                  <th>Method</th>
+                  <th>Path</th>
+                  <th>Current</th>
+                  <th>Projected</th>
+                </tr>
+              </thead>
+              <tbody id="previewSampleRows">
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer border-secondary">
+        <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Close</button>
+        <form method="post" action="{% url 'scanner:reclassify_scan' scan.id %}" class="d-inline m-0">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-warning btn-sm text-dark fw-bold">
+            <i class="bi bi-check-circle me-1"></i> Apply Reclassification
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+  const previewModal = document.getElementById('modalReclassifyPreview');
+  if (previewModal) {
+    previewModal.addEventListener('show.bs.modal', function() {
+      const loading = document.getElementById('previewLoading');
+      const content = document.getElementById('previewContent');
+      loading.style.display = 'block';
+      content.style.display = 'none';
+
+      fetch("{% url 'scanner:reclassify_scan_preview' scan.id %}")
+        .then(res => res.json())
+        .then(data => {
+          loading.style.display = 'none';
+          content.style.display = 'block';
+
+          // Baseline status
+          const baselineEl = document.getElementById('previewBaselineStatus');
+          if (data.has_inventory_baseline) {
+            baselineEl.innerHTML = '<strong>Inventory Baseline:</strong> Active OpenAPI inventory found for host. Classification rules will evaluate registered matches, deprecation records, and live activity.';
+          } else {
+            baselineEl.innerHTML = '<strong>Warning:</strong> No active OpenAPI inventory registered for this domain. All verified active endpoints will be evaluated without catalog grounding (or remain unverified candidates).';
+          }
+
+          // Category comparison
+          const currentCounts = {
+            'REGISTERED_API': {{ registered_count|default:0 }},
+            'SHADOW_API': {{ shadow_count|default:0 }},
+            'ZOMBIE_API': {{ zombie_count|default:0 }},
+            'UNVERIFIED_CANDIDATE': {{ candidate_count|default:0 }}
+          };
+
+          const cats = [
+            { key: 'REGISTERED_API', label: 'Registered API', color: 'text-success' },
+            { key: 'SHADOW_API', label: 'Shadow API', color: 'text-danger' },
+            { key: 'ZOMBIE_API', label: 'Zombie API', color: 'text-warning' },
+            { key: 'UNVERIFIED_CANDIDATE', label: 'Unverified Candidate', color: 'text-secondary' }
+          ];
+
+          const tbody = document.getElementById('previewComparisonRows');
+          tbody.textContent = '';
+          cats.forEach(c => {
+            const cur = currentCounts[c.key] || 0;
+            const proj = (data.counts && data.counts[c.key]) || 0;
+            const diff = proj - cur;
+            const diffSign = diff > 0 ? `+${diff}` : `${diff}`;
+
+            const tr = document.createElement('tr');
+            const tdLabel = document.createElement('td');
+            tdLabel.className = `text-start ${c.color} fw-bold`;
+            tdLabel.textContent = c.label;
+            const tdCur = document.createElement('td');
+            tdCur.textContent = String(cur);
+            const tdProj = document.createElement('td');
+            tdProj.className = 'fw-bold';
+            tdProj.textContent = String(proj);
+            const tdDiff = document.createElement('td');
+            const badge = document.createElement('span');
+            if (diff !== 0) {
+              badge.className = `badge ${diff > 0 ? 'bg-primary' : 'bg-secondary'}`;
+              badge.textContent = diffSign;
+            } else {
+              badge.className = 'text-muted';
+              badge.textContent = '0';
+            }
+            tdDiff.appendChild(badge);
+
+            tr.appendChild(tdLabel);
+            tr.appendChild(tdCur);
+            tr.appendChild(tdProj);
+            tr.appendChild(tdDiff);
+            tbody.appendChild(tr);
+          });
+
+          // Sample changes (constructed cleanly with textContent to eliminate DOM XSS)
+          const sampleBody = document.getElementById('previewSampleRows');
+          sampleBody.textContent = '';
+          const items = (data.preview_items || []).filter(item => item.current_category !== item.new_category);
+          if (items.length === 0) {
+            const tr = document.createElement('tr');
+            const td = document.createElement('td');
+            td.colSpan = 4;
+            td.className = 'text-center text-muted';
+            td.textContent = 'No category shifts projected with current inventory baseline.';
+            tr.appendChild(td);
+            sampleBody.appendChild(tr);
+          } else {
+            items.slice(0, 15).forEach(item => {
+              const tr = document.createElement('tr');
+
+              const tdMethod = document.createElement('td');
+              const codeMethod = document.createElement('code');
+              codeMethod.textContent = String(item.method || '');
+              tdMethod.appendChild(codeMethod);
+
+              const tdPath = document.createElement('td');
+              const codePath = document.createElement('code');
+              codePath.textContent = String(item.path || '');
+              tdPath.appendChild(codePath);
+
+              const tdCurCat = document.createElement('td');
+              const spanCur = document.createElement('span');
+              spanCur.className = 'badge bg-secondary';
+              spanCur.textContent = String(item.current_category || '');
+              tdCurCat.appendChild(spanCur);
+
+              const tdNewCat = document.createElement('td');
+              const spanNew = document.createElement('span');
+              spanNew.className = 'badge bg-warning text-dark';
+              spanNew.textContent = String(item.new_category || '');
+              tdNewCat.appendChild(spanNew);
+
+              tr.appendChild(tdMethod);
+              tr.appendChild(tdPath);
+              tr.appendChild(tdCurCat);
+              tr.appendChild(tdNewCat);
+              sampleBody.appendChild(tr);
+            });
+          }
+        })
+        .catch(err => {
+          loading.innerHTML = '<p class="text-danger">Failed to load preview simulation. Please try again.</p>';
+        });
+    });
+  }
+});
+</script>
+
+{% endblock %}

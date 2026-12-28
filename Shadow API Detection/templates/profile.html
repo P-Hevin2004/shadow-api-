@@ -1,0 +1,195 @@
+{% extends 'base.html' %}
+{% block title %}Profile — ShadowHunter{% endblock %}
+{% block breadcrumb %}Profile{% endblock %}
+
+{% block content %}
+
+<!-- Page Header -->
+<div class="page-header">
+  <div>
+    <h1 class="page-title">
+      <i class="bi bi-person-circle"></i> My Profile
+    </h1>
+    <p class="page-subtitle">Manage your account and view scan statistics</p>
+  </div>
+</div>
+
+<!-- Stats Cards -->
+<div class="row g-3 mb-4">
+  <div class="col-6 col-lg-3">
+    <div class="stat-card-dashboard">
+      <div class="stat-icon-wrapper" style="background: rgba(99, 102, 241, 0.12);">
+        <i class="bi bi-radar" style="color: var(--accent);"></i>
+      </div>
+      <div class="stat-details">
+        <span class="stat-number">{{ total_scans }}</span>
+        <span class="stat-label-text">Total Scans</span>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="stat-card-dashboard">
+      <div class="stat-icon-wrapper" style="background: rgba(16, 185, 129, 0.12);">
+        <i class="bi bi-check-circle" style="color: var(--success);"></i>
+      </div>
+      <div class="stat-details">
+        <span class="stat-number">{{ completed_scans }}</span>
+        <span class="stat-label-text">Completed</span>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="stat-card-dashboard">
+      <div class="stat-icon-wrapper" style="background: rgba(245, 158, 11, 0.12);">
+        <i class="bi bi-braces" style="color: var(--warning);"></i>
+      </div>
+      <div class="stat-details">
+        <span class="stat-number">{{ total_apis }}</span>
+        <span class="stat-label-text">APIs Found</span>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="stat-card-dashboard">
+      <div class="stat-icon-wrapper" style="background: rgba(239, 68, 68, 0.12);">
+        <i class="bi bi-exclamation-triangle" style="color: var(--danger);"></i>
+      </div>
+      <div class="stat-details">
+        <span class="stat-number">{{ critical_total }}</span>
+        <span class="stat-label-text">Critical Risks</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-4">
+  <!-- Profile Edit Form -->
+  <div class="col-lg-5">
+    <div class="card-dark">
+      <div class="card-header d-flex align-items-center gap-2">
+        <i class="bi bi-pencil-square" style="color: var(--accent);"></i>
+        <span>Edit Profile</span>
+      </div>
+      <div class="card-body">
+        <form method="post" id="profileForm">
+          {% csrf_token %}
+
+          <div class="mb-3">
+            <label class="form-label">Username</label>
+            <input type="text" class="form-control form-control-dark" value="{{ user.username }}" disabled>
+            <small class="text-muted">Username cannot be changed</small>
+          </div>
+
+          <div class="mb-3">
+            <label for="profile-firstname" class="form-label">First Name</label>
+            {{ form.first_name }}
+          </div>
+
+          <div class="mb-3">
+            <label for="profile-lastname" class="form-label">Last Name</label>
+            {{ form.last_name }}
+          </div>
+
+          <div class="mb-3">
+            <label for="profile-email" class="form-label">Email Address</label>
+            {{ form.email }}
+          </div>
+
+          {% if form.errors %}
+          <div class="auth-errors mb-3">
+            {% for field, errors in form.errors.items %}
+              {% for error in errors %}
+                <div class="auth-error-item">
+                  <i class="bi bi-exclamation-circle"></i> {{ error }}
+                </div>
+              {% endfor %}
+            {% endfor %}
+          </div>
+          {% endif %}
+
+          <button type="submit" class="btn-accent w-100">
+            <i class="bi bi-check-lg me-1"></i> Save Changes
+          </button>
+        </form>
+
+        <hr style="border-color: var(--border-color); margin: 1.5rem 0;">
+
+        <div class="d-flex align-items-center justify-content-between mb-3">
+          <a href="{% url 'scanner:password_change' %}" class="btn-outline-accent">
+            <i class="bi bi-key me-1"></i> Change Password
+          </a>
+        </div>
+
+        <div class="d-flex align-items-center justify-content-between">
+          <span class="text-muted" style="font-size: 0.85rem;">Member since {{ user.date_joined|date:"M d, Y" }}</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Recent Scans -->
+  <div class="col-lg-7">
+    <div class="card-dark">
+      <div class="card-header d-flex align-items-center justify-content-between">
+        <div class="d-flex align-items-center gap-2">
+          <i class="bi bi-clock-history" style="color: var(--accent);"></i>
+          <span>Recent Scans</span>
+        </div>
+        {% if recent_scans %}
+        <a href="{% url 'scanner:scan_history' %}" class="btn-outline-accent btn-sm" style="font-size:0.78rem; padding:0.3rem 0.7rem;">
+          View All
+        </a>
+        {% endif %}
+      </div>
+      <div class="card-body p-0">
+        {% if recent_scans %}
+        <div class="table-responsive">
+          <table class="table table-dark-custom table-hover mb-0">
+            <thead>
+              <tr>
+                <th>Domain</th>
+                <th>Status</th>
+                <th>APIs</th>
+                <th>Date</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for scan in recent_scans %}
+              <tr>
+                <td>
+                  <strong style="color: var(--text-primary); font-family: var(--font-mono, monospace); font-size: 0.85rem;">{{ scan.domain }}</strong>
+                </td>
+                <td>
+                  <span class="badge-status badge-{{ scan.status }}">{{ scan.get_status_display }}</span>
+                </td>
+                <td style="color: var(--text-primary); font-weight: 500;">{{ scan.total_apis_found|default:"—" }}</td>
+                <td style="font-family: var(--font-mono, monospace); font-size: 0.78rem;">{{ scan.started_at|date:"M d, Y" }}</td>
+                <td class="text-end">
+                  {% if scan.status == 'completed' or scan.status == 'stopped' %}
+                    <a href="{% url 'scanner:dashboard' scan.id %}" class="btn-outline-accent" style="font-size:0.75rem; padding:0.25rem 0.55rem;">
+                      View
+                    </a>
+                  {% elif scan.status == 'scanning' or scan.status == 'pending' %}
+                    <a href="{% url 'scanner:scan_progress' scan.id %}" class="btn-accent" style="font-size:0.75rem; padding:0.25rem 0.55rem;">
+                      Live
+                    </a>
+                  {% endif %}
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% else %}
+        <div class="empty-state">
+          <div class="empty-icon"><i class="bi bi-inbox"></i></div>
+          <p>No scans yet. <a href="{% url 'scanner:index' %}">Start your first scan</a>.</p>
+        </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+{% endblock %}

@@ -1,0 +1,191 @@
+{% extends 'base.html' %}
+{% block title %}Compare Specification Versions — ShadowHunter{% endblock %}
+{% block breadcrumb %}<a href="{% url 'scanner:inventory_list' %}" class="text-decoration-none text-muted">API Inventory</a> / Version Diff{% endblock %}
+
+{% block content %}
+<div class="page-header d-flex justify-content-between align-items-center mb-4">
+  <div>
+    <h1 class="page-title">
+      <i class="bi bi-arrow-left-right text-primary me-2"></i>API Specification Version Comparison
+    </h1>
+    <p class="page-subtitle">Detect newly added, removed, and deprecated routes across specification versions to identify potential Zombie or unmanaged API surface.</p>
+  </div>
+  <div>
+    <a href="{% url 'scanner:inventory_list' %}" class="btn btn-outline-secondary">
+      <i class="bi bi-arrow-left me-1"></i> Back to Inventory
+    </a>
+  </div>
+</div>
+
+{% if messages %}
+<div class="mb-4">
+  {% for message in messages %}
+  <div class="alert alert-{{ message.tags|default:'info' }} alert-dismissible fade show border" role="alert" style="background: rgba(30, 41, 59, 0.85); color: #fff;">
+    <i class="bi bi-info-circle me-2"></i>{{ message }}
+    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="alert" aria-label="Close"></button>
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+
+<!-- Selection Card -->
+<div class="card-dark mb-4">
+  <div class="card-header d-flex align-items-center gap-2">
+    <i class="bi bi-sliders" style="color: var(--accent);"></i>
+    <span>Select Specification Baselines to Compare</span>
+  </div>
+  <div class="card-body p-4">
+    <form method="get" class="row g-3 align-items-end">
+      <div class="col-md-5">
+        <label class="form-label text-light fw-medium">Baseline / Previous Specification (Version A)</label>
+        <select name="old_id" class="form-select bg-dark text-light border-secondary" required>
+          <option value="">— Select Baseline Specification —</option>
+          {% for inv in inventories %}
+          <option value="{{ inv.id }}" {% if old_id == inv.id %}selected{% endif %}>
+            {{ inv.name }} (v{{ inv.version }}) — {{ inv.target_domain|default:"Global" }} [{{ inv.endpoint_count }} routes]
+          </option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="col-md-5">
+        <label class="form-label text-light fw-medium">Updated / Target Specification (Version B)</label>
+        <select name="new_id" class="form-select bg-dark text-light border-secondary" required>
+          <option value="">— Select Updated Specification —</option>
+          {% for inv in inventories %}
+          <option value="{{ inv.id }}" {% if new_id == inv.id %}selected{% endif %}>
+            {{ inv.name }} (v{{ inv.version }}) — {{ inv.target_domain|default:"Global" }} [{{ inv.endpoint_count }} routes]
+          </option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="col-md-2">
+        <button type="submit" class="btn btn-primary w-100" style="background: var(--accent); border-color: var(--accent);">
+          <i class="bi bi-arrow-left-right me-1"></i> Diff Specs
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+
+{% if diff %}
+<!-- Diff Summary Statistics -->
+<div class="row g-3 mb-4">
+  <div class="col-6 col-lg-3">
+    <div class="stat-card-dashboard" style="border-top: 3px solid #10b981;">
+      <div class="stat-icon-wrapper" style="background: rgba(16, 185, 129, 0.12);">
+        <i class="bi bi-plus-circle" style="color: #10b981;"></i>
+      </div>
+      <div class="stat-details">
+        <span class="stat-number">{{ diff.added_count }}</span>
+        <span class="stat-label-text">Added Routes</span>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="stat-card-dashboard" style="border-top: 3px solid #ef4444;">
+      <div class="stat-icon-wrapper" style="background: rgba(239, 68, 68, 0.12);">
+        <i class="bi bi-dash-circle" style="color: #ef4444;"></i>
+      </div>
+      <div class="stat-details">
+        <span class="stat-number">{{ diff.removed_count }}</span>
+        <span class="stat-label-text">Removed Routes</span>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="stat-card-dashboard" style="border-top: 3px solid #f59e0b;">
+      <div class="stat-icon-wrapper" style="background: rgba(245, 158, 11, 0.12);">
+        <i class="bi bi-hourglass-split" style="color: #f59e0b;"></i>
+      </div>
+      <div class="stat-details">
+        <span class="stat-number">{{ diff.newly_deprecated_count }}</span>
+        <span class="stat-label-text">Newly Deprecated (Zombies)</span>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="stat-card-dashboard" style="border-top: 3px solid #6366f1;">
+      <div class="stat-icon-wrapper" style="background: rgba(99, 102, 241, 0.12);">
+        <i class="bi bi-check2-all" style="color: var(--accent);"></i>
+      </div>
+      <div class="stat-details">
+        <span class="stat-number">{{ diff.retained_count }}</span>
+        <span class="stat-label-text">Retained Routes</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-4 mb-4">
+  <!-- Added Routes -->
+  <div class="col-md-4">
+    <div class="card-dark h-100">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <span class="text-success fw-bold"><i class="bi bi-plus-circle me-1"></i> Added Routes ({{ diff.added_count }})</span>
+      </div>
+      <div class="card-body p-3" style="max-height: 400px; overflow-y: auto;">
+        {% if diff.added_routes %}
+        <ul class="list-group list-group-flush">
+          {% for r in diff.added_routes %}
+          <li class="list-group-item bg-transparent text-light border-secondary px-0 py-1" style="font-size: 0.82rem; font-family: var(--font-mono, monospace);">
+            <span class="badge bg-success bg-opacity-25 text-success me-1">+</span>{{ r }}
+          </li>
+          {% endfor %}
+        </ul>
+        {% else %}
+        <p class="text-muted small mb-0">No new routes introduced.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <!-- Removed Routes -->
+  <div class="col-md-4">
+    <div class="card-dark h-100">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <span class="text-danger fw-bold"><i class="bi bi-dash-circle me-1"></i> Removed Routes ({{ diff.removed_count }})</span>
+      </div>
+      <div class="card-body p-3" style="max-height: 400px; overflow-y: auto;">
+        {% if diff.removed_routes %}
+        <ul class="list-group list-group-flush">
+          {% for r in diff.removed_routes %}
+          <li class="list-group-item bg-transparent text-light border-secondary px-0 py-1" style="font-size: 0.82rem; font-family: var(--font-mono, monospace);">
+            <span class="badge bg-danger bg-opacity-25 text-danger me-1">-</span>{{ r }}
+          </li>
+          {% endfor %}
+        </ul>
+        {% else %}
+        <p class="text-muted small mb-0">No routes were removed.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <!-- Newly Deprecated Routes -->
+  <div class="col-md-4">
+    <div class="card-dark h-100">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <span class="text-warning fw-bold"><i class="bi bi-exclamation-triangle me-1"></i> Newly Deprecated ({{ diff.newly_deprecated_count }})</span>
+      </div>
+      <div class="card-body p-3" style="max-height: 400px; overflow-y: auto;">
+        {% if diff.newly_deprecated_routes %}
+        <ul class="list-group list-group-flush">
+          {% for r in diff.newly_deprecated_routes %}
+          <li class="list-group-item bg-transparent text-light border-secondary px-0 py-1" style="font-size: 0.82rem; font-family: var(--font-mono, monospace);">
+            <span class="badge bg-warning bg-opacity-25 text-warning me-1">ZOMBIE</span>{{ r }}
+          </li>
+          {% endfor %}
+        </ul>
+        {% else %}
+        <p class="text-muted small mb-0">No routes marked newly deprecated.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+{% endblock %}
+

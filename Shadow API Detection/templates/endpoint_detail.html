@@ -1,0 +1,595 @@
+{% extends 'base.html' %}
+{% block title %}Endpoint Detail: {{ endpoint.http_method }} {{ endpoint.safe_path|default:endpoint.path }} — ShadowHunter{% endblock %}
+{% block breadcrumb %}
+<a href="{% url 'scanner:dashboard' scan.id %}" class="text-secondary text-decoration-none">Scan Results</a>
+<span class="mx-2 text-muted">/</span>
+<span class="text-light">Endpoint Detail</span>
+{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <div>
+    <h1 class="page-title mb-1">
+      <span class="method-badge method-{{ endpoint.http_method|lower }} me-2">{{ endpoint.http_method }}</span>
+      <code class="text-light">{{ endpoint.safe_path|default:endpoint.path }}</code>
+    </h1>
+    <p class="page-subtitle mb-0">
+      <i class="bi bi-globe2 text-primary me-1"></i>Host: <span class="text-info font-monospace">{{ endpoint.hostname }}</span>
+      &nbsp;·&nbsp;Scan: <a href="{% url 'scanner:dashboard' scan.id %}" class="text-decoration-none text-light">{{ scan.domain }}</a>
+      {% if reconciler_run %}
+      &nbsp;·&nbsp;<i class="bi bi-clock-history me-1"></i>Reconciled: <span class="text-muted">{{ reconciler_run.executed_at|date:"M d, Y H:i:s" }}</span>
+      {% endif %}
+    </p>
+  </div>
+  <div class="d-flex gap-2">
+    <a href="{% url 'scanner:dashboard' scan.id %}" class="btn btn-outline-secondary">
+      <i class="bi bi-arrow-left me-1"></i> Back to Scan
+    </a>
+    <a href="{% url 'scanner:scan_endpoint_details_api' scan.id endpoint.id %}" target="_blank" class="btn btn-outline-info">
+      <i class="bi bi-file-earmark-code me-1"></i> View JSON API
+    </a>
+  </div>
+</div>
+
+<!-- Dissertation Research Anchor Banner -->
+<div class="alert alert-dark border border-secondary mb-4 p-3" style="background: rgba(30, 41, 59, 0.7); border-radius: 8px;">
+  <div class="d-flex align-items-center mb-1">
+    <i class="bi bi-mortarboard-fill text-info me-3 fs-3"></i>
+    <div style="font-size: 0.88rem; color: var(--text-muted);">
+      <strong class="text-light">Approved Dissertation Research Baseline:</strong>
+      <em>Evidence Fusion for Shadow API Risk Scoring: A Comparative Evaluation of Bayesian and Dempster-Shafer Methods</em>.
+    </div>
+  </div>
+  <div class="text-muted small mt-1" style="font-size: 0.78rem;">
+    Strict Analytical Separation: 4-class lifecycle categories represent operational inventory compliance; Bayesian posterior \(P(\text{Shadow} \mid \text{Evidence})\) and Dempster-Shafer \(\text{BetP}(\text{Shadow})\) estimate evidential risk hypotheses under epistemic uncertainty.
+  </div>
+</div>
+
+<!-- SECTION 1 & 2: Canonical Identity & Lifecycle Classification with Machine-Readable Reason Codes -->
+<div class="row g-4 mb-4">
+  <!-- Section 1: Canonical Endpoint Identity -->
+  <div class="col-lg-6">
+    <div class="card-dark h-100">
+      <div class="card-header d-flex align-items-center gap-2">
+        <span class="badge bg-primary" style="font-size: 0.72rem;">SECTION 1</span>
+        <span class="fw-bold text-light">Canonical Endpoint Identity</span>
+      </div>
+      <div class="card-body p-3">
+        <table class="table table-dark table-sm table-borderless mb-0" style="font-size: 0.85rem;">
+          <tbody>
+            <tr>
+              <td class="text-muted" style="width: 160px;">Canonical URL:</td>
+              <td><code class="text-light font-monospace text-break">{{ redacted_full_url }}</code></td>
+            </tr>
+            <tr>
+              <td class="text-muted">Target Hostname:</td>
+              <td><code class="text-info font-monospace">{{ endpoint.hostname }}</code></td>
+            </tr>
+            <tr>
+              <td class="text-muted">Normalized Route:</td>
+              <td><code class="text-warning font-monospace">{{ endpoint.safe_path|default:endpoint.path }}</code></td>
+            </tr>
+            <tr>
+              <td class="text-muted">HTTP Method:</td>
+              <td><span class="method-badge method-{{ endpoint.http_method|lower }}">{{ endpoint.http_method }}</span></td>
+            </tr>
+            <tr>
+              <td class="text-muted">Discovery Source:</td>
+              <td><span class="badge bg-dark border border-secondary">{{ endpoint.source|upper }}</span></td>
+            </tr>
+            <tr>
+              <td class="text-muted">Response Probe:</td>
+              <td>
+                {% if endpoint.response_code %}
+                <span class="font-monospace text-success fw-bold">{{ endpoint.response_code }} HTTP</span>
+                {% else %}
+                <span class="text-muted">Unprobed / Passive Observation</span>
+                {% endif %}
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Section 2: Lifecycle Classification & Reason Codes -->
+  <div class="col-lg-6">
+    <div class="card-dark h-100">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <div class="d-flex align-items-center gap-2">
+          <span class="badge bg-success" style="font-size: 0.72rem;">SECTION 2</span>
+          <span class="fw-bold text-light">Lifecycle Decision &amp; Reason Codes</span>
+        </div>
+        <span class="badge bg-dark border border-secondary" style="font-size: 0.75rem;">Phase 2.3-B Compliant</span>
+      </div>
+      <div class="card-body p-3">
+        <div class="mb-3">
+          <span class="text-muted small d-block mb-1">Operational Lifecycle Classification:</span>
+          {% if lifecycle_category == 'REGISTERED_API' %}
+            <span class="badge bg-success bg-opacity-25 text-success border border-success px-3 py-2 fs-6">
+              <i class="bi bi-patch-check-fill me-1"></i>REGISTERED_API
+            </span>
+          {% elif lifecycle_category == 'SHADOW_API' %}
+            <span class="badge bg-danger bg-opacity-25 text-danger border border-danger px-3 py-2 fs-6">
+              <i class="bi bi-incognito me-1"></i>SHADOW_API
+            </span>
+          {% elif lifecycle_category == 'ZOMBIE_API' %}
+            <span class="badge bg-warning bg-opacity-25 text-warning border border-warning px-3 py-2 fs-6">
+              <i class="bi bi-hourglass-bottom me-1"></i>ZOMBIE_API
+            </span>
+          {% else %}
+            <span class="badge bg-secondary bg-opacity-25 text-secondary border border-secondary px-3 py-2 fs-6">
+              <i class="bi bi-question-circle me-1"></i>UNVERIFIED_CANDIDATE
+            </span>
+          {% endif %}
+        </div>
+
+        <div>
+          <span class="text-muted small d-block mb-1">Machine-Readable Reason Codes:</span>
+          <div class="d-flex flex-wrap gap-1" id="reasonCodesContainer">
+            {% for code in reason_codes %}
+            <span class="badge bg-dark border border-info text-info font-monospace" style="font-size: 0.75rem;">
+              {{ code }}
+            </span>
+            {% empty %}
+            <span class="badge bg-dark border border-secondary text-muted font-monospace" style="font-size: 0.75rem;">
+              INSUFFICIENT_ACTIVITY_EVIDENCE
+            </span>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- SECTION 3: Grounded Human-Readable Justification -->
+<div class="card-dark mb-4">
+  <div class="card-header d-flex align-items-center gap-2">
+    <span class="badge bg-info text-dark" style="font-size: 0.72rem;">SECTION 3</span>
+    <span class="fw-bold text-light">Explainable Grounded Justification</span>
+  </div>
+  <div class="card-body p-3">
+    <div class="p-3 rounded" style="background: rgba(15, 23, 42, 0.7); border-left: 4px solid {% if lifecycle_category == 'REGISTERED_API' %}#10b981{% elif lifecycle_category == 'SHADOW_API' %}#ef4444{% elif lifecycle_category == 'ZOMBIE_API' %}#f59e0b{% else %}#64748b{% endif %};">
+      <p class="text-light mb-0" style="font-size: 0.92rem; line-height: 1.6;">
+        {{ lifecycle_explanation }}
+      </p>
+    </div>
+  </div>
+</div>
+
+<!-- SECTION 4 & 5: Activity Determination & Observation Timeline -->
+<div class="row g-4 mb-4">
+  <!-- Section 4: Current Activity Determination -->
+  <div class="col-lg-6">
+    <div class="card-dark h-100">
+      <div class="card-header d-flex align-items-center gap-2">
+        <span class="badge bg-secondary" style="font-size: 0.72rem;">SECTION 4</span>
+        <span class="fw-bold text-light">Current Activity Determination</span>
+      </div>
+      <div class="card-body p-3">
+        <div class="d-flex align-items-center gap-2 mb-3">
+          {% if reconciled.is_currently_active or endpoint.is_active is True %}
+          <span class="badge bg-success bg-opacity-25 text-success border border-success px-2 py-1">
+            <i class="bi bi-check-circle me-1"></i>Active Traffic Confirmed
+          </span>
+          {% elif endpoint.is_active is False %}
+          <span class="badge bg-danger bg-opacity-25 text-danger border border-danger px-2 py-1">
+            <i class="bi bi-x-circle me-1"></i>Confirmed Inactive (404/Timeout)
+          </span>
+          {% else %}
+          <span class="badge bg-secondary bg-opacity-25 text-secondary border border-secondary px-2 py-1">
+            <i class="bi bi-clock-history me-1"></i>Unverified Activity (Passive Only)
+          </span>
+          {% endif %}
+          <span class="text-muted small">Verification Status: <code>{{ endpoint.verification_status|default:"UNVERIFIED" }}</code></span>
+        </div>
+        <p class="text-light small mb-2" style="line-height: 1.5;">
+          <strong>Activity Evidence:</strong> {{ reconciled.activity_determination|default:"Evaluated against passive observation records and live probe responses." }}
+        </p>
+        <div class="p-2 rounded bg-dark border border-secondary small text-muted">
+          <em>Zero Route Fabrication Policy:</em> DNS resolution records, Certificate Transparency SAN entries, and historical snapshots alone do not constitute current active HTTP endpoint presence without direct traffic or active response corroboration.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Section 5: Observation Timeline -->
+  <div class="col-lg-6">
+    <div class="card-dark h-100">
+      <div class="card-header d-flex align-items-center gap-2">
+        <span class="badge bg-secondary" style="font-size: 0.72rem;">SECTION 5</span>
+        <span class="fw-bold text-light">Historical Observation Timeline</span>
+      </div>
+      <div class="card-body p-3">
+        <table class="table table-dark table-sm table-borderless mb-0" style="font-size: 0.85rem;">
+          <tbody>
+            <tr>
+              <td class="text-muted" style="width: 180px;">First Sighted:</td>
+              <td class="text-light font-monospace">
+                {% if endpoint.first_seen %}{{ endpoint.first_seen|date:"Y-m-d H:i:s" }}{% elif endpoint.discovered_at %}{{ endpoint.discovered_at|date:"Y-m-d H:i:s" }}{% else %}<span class="text-muted">— (Missing)</span>{% endif %}
+              </td>
+            </tr>
+            <tr>
+              <td class="text-muted">Last Observed:</td>
+              <td class="text-light font-monospace">
+                {% if endpoint.last_seen %}{{ endpoint.last_seen|date:"Y-m-d H:i:s" }}{% else %}<span class="text-muted">— (Missing Observation Timestamp)</span>{% endif %}
+              </td>
+            </tr>
+            <tr>
+              <td class="text-muted">Initial Ingestion:</td>
+              <td class="text-light font-monospace">{{ endpoint.discovered_at|date:"Y-m-d H:i:s"|default:"—" }}</td>
+            </tr>
+            <tr>
+              <td class="text-muted">Reconciliation Timestamp:</td>
+              <td class="text-light font-monospace">
+                {% if reconciler_run %}{{ reconciler_run.executed_at|date:"Y-m-d H:i:s" }}{% elif risk.assessed_at %}{{ risk.assessed_at|date:"Y-m-d H:i:s" }}{% else %}<span class="text-muted">— (Pending)</span>{% endif %}
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- SECTION 6: Inventory Matches & Coverage Status -->
+<div class="card-dark mb-4">
+  <div class="card-header d-flex justify-content-between align-items-center">
+    <div class="d-flex align-items-center gap-2">
+      <span class="badge bg-warning text-dark" style="font-size: 0.72rem;">SECTION 6</span>
+      <span class="fw-bold text-light">Approved Inventory Coverage &amp; Specification Match</span>
+    </div>
+    <span class="badge bg-dark border border-secondary text-light font-monospace" style="font-size: 0.75rem;">
+      Scope: {{ reconciled.is_in_scope|yesno:"IN_SCOPE,OUT_OF_SCOPE" }}
+    </span>
+  </div>
+  <div class="card-body p-3">
+    <div class="row g-3 mb-3">
+      <div class="col-md-4">
+        <div class="p-2 rounded bg-dark border border-secondary">
+          <span class="text-muted small d-block">Inventory Coverage Status:</span>
+          <code class="text-info fs-6">{{ reconciled.inventory_coverage_status|default:"INVENTORY_UNAVAILABLE" }}</code>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="p-2 rounded bg-dark border border-secondary">
+          <span class="text-muted small d-block">Evaluated Specification Version:</span>
+          <span class="text-light font-monospace fs-6">{{ inventory_version|default:"None (No Baseline)" }}</span>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="p-2 rounded bg-dark border border-secondary">
+          <span class="text-muted small d-block">Host Scope Determination:</span>
+          <span class="text-light small">{{ reconciled.scope_determination|default:"Indeterminate scope." }}</span>
+        </div>
+      </div>
+    </div>
+
+    {% if reconciled.matched_inventory_details and reconciled.matched_inventory_details.matched_route %}
+    <div class="p-3 rounded bg-dark border border-success">
+      <h6 class="text-success fw-bold mb-2"><i class="bi bi-check2-all me-1"></i>Matched Approved Inventory Specification Route</h6>
+      <div class="row g-2 small">
+        <div class="col-md-4"><strong class="text-muted">Catalog Name:</strong> <span class="text-light">{{ reconciled.matched_inventory_details.inventory_name }}</span></div>
+        <div class="col-md-4"><strong class="text-muted">Specification Type:</strong> <span class="text-light">{{ reconciled.matched_inventory_details.spec_type }}</span></div>
+        <div class="col-md-4"><strong class="text-muted">Matched Route Template:</strong> <code class="text-warning">{{ reconciled.matched_inventory_details.matched_route }}</code></div>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+<!-- SECTION 7: Redacted Evidence Provenance Records -->
+<div class="card-dark mb-4">
+  <div class="card-header d-flex justify-content-between align-items-center">
+    <div class="d-flex align-items-center gap-2">
+      <span class="badge bg-info text-dark" style="font-size: 0.72rem;">SECTION 7</span>
+      <span class="fw-bold text-light">Evidence Provenance &amp; Multi-Source Corroboration</span>
+    </div>
+    <span class="badge bg-dark border border-primary text-light font-monospace" style="font-size: 0.75rem;">
+      {{ evidence_items|length }} Corroborating Records
+    </span>
+  </div>
+  <div class="card-body p-0">
+    {% if evidence_items %}
+    <div class="table-responsive">
+      <table class="table table-dark-custom table-hover align-middle mb-0" style="font-size: 0.80rem;">
+        <thead>
+          <tr>
+            <th>Source</th>
+            <th>Evidence Type</th>
+            <th>Observed At</th>
+            <th>Collected At</th>
+            <th>Verification</th>
+            <th>Quality Dimensions (F / P / V / C / R)</th>
+            <th>Redacted Source Reference</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for ev in evidence_items %}
+          <tr>
+            <td><span class="badge bg-dark border border-secondary">{{ ev.source_type|upper }}</span></td>
+            <td><code>{{ ev.evidence_type }}</code></td>
+            <td class="font-monospace">{{ ev.observed_at|date:"Y-m-d H:i"|default:"—" }}</td>
+            <td class="font-monospace">{{ ev.collected_at|date:"Y-m-d H:i" }}</td>
+            <td>
+              <span class="badge {% if ev.verification_status == 'ACTIVE_CONFIRMED' %}bg-success{% elif ev.verification_status == 'INACTIVE_TIMEOUT' %}bg-danger{% else %}bg-secondary{% endif %}">
+                {{ ev.verification_status }}
+              </span>
+            </td>
+            <td class="font-monospace text-info">
+              {% if ev.quality_scores %}
+              F:{{ ev.quality_scores.freshness|floatformat:2|default:"1.00" }} |
+              P:{{ ev.quality_scores.provenance|floatformat:2|default:"0.80" }} |
+              V:{{ ev.quality_scores.verification|floatformat:2|default:"0.50" }} |
+              C:{{ ev.quality_scores.corroboration|floatformat:2|default:"1.00" }} |
+              R:{{ ev.quality_scores.query_reliability|floatformat:2|default:"1.00" }}
+              (<strong>Q: {{ ev.quality_scores.overall_q|floatformat:2 }}</strong>)
+              {% else %}
+              Q: {{ risk.evidence_quality_score|floatformat:2|default:"0.50" }}
+              {% endif %}
+            </td>
+            <td>
+              {% if ev.source_url %}
+              <span class="text-truncate d-inline-block text-info font-monospace" style="max-width: 250px;" title="{{ ev.source_url }}">
+                {{ ev.source_url }}
+              </span>
+              {% else %}
+              <span class="text-muted">{{ ev.notes|default:"Internal observation"|truncatechars:35 }}</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="p-4 text-center text-muted">
+      <i class="bi bi-file-earmark-text fs-3 mb-2 d-block"></i>
+      <p class="mb-0">Single-source endpoint record from initial reconnaissance sweep ({{ endpoint.source|upper }}).</p>
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+<!-- SECTION 8 & 9: Correlation Relationships & Host DNS/CT Observations -->
+<div class="row g-4 mb-4">
+  <!-- Section 8: Cross-Source Correlation Relationships -->
+  <div class="col-lg-6">
+    <div class="card-dark h-100">
+      <div class="card-header d-flex align-items-center gap-2">
+        <span class="badge bg-secondary" style="font-size: 0.72rem;">SECTION 8</span>
+        <span class="fw-bold text-light">Cross-Source Correlation Relationships</span>
+      </div>
+      <div class="card-body p-3">
+        <ul class="list-group list-group-flush bg-transparent small">
+          <li class="list-group-item bg-transparent text-light border-secondary px-0">
+            <i class="bi bi-link-45deg text-info me-2"></i><strong>SAME_HOSTNAME:</strong> Correlated to host <code>{{ endpoint.hostname }}</code> across {{ evidence_items|length }} evidence observations.
+          </li>
+          <li class="list-group-item bg-transparent text-light border-secondary px-0">
+            <i class="bi bi-diagram-3 text-warning me-2"></i><strong>SAME_CANONICAL_ENDPOINT:</strong> Normalized method <code>{{ endpoint.http_method }}</code> and route template <code>{{ endpoint.safe_path|default:endpoint.path }}</code>.
+          </li>
+          {% if reconciled.inventory_coverage_status %}
+          <li class="list-group-item bg-transparent text-light border-secondary px-0">
+            <i class="bi bi-journal-check text-success me-2"></i><strong>INVENTORY_CORRELATION:</strong> Evaluated against {{ scan.domain }} active and historical API catalogs ({{ reconciled.inventory_coverage_status }}).
+          </li>
+          {% endif %}
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <!-- Section 9: Host-Level DNS & Certificate Observations -->
+  <div class="col-lg-6">
+    <div class="card-dark h-100">
+      <div class="card-header d-flex align-items-center gap-2">
+        <span class="badge bg-secondary" style="font-size: 0.72rem;">SECTION 9</span>
+        <span class="fw-bold text-light">Host Certificate &amp; DNS Context</span>
+      </div>
+      <div class="card-body p-3">
+        {% if host_dns_evidence or host_ct_evidence %}
+        <div class="small">
+          {% if host_dns_evidence %}
+          <h6 class="text-info fw-bold mb-1"><i class="bi bi-hdd-network me-1"></i>DNS Resolution Evidence</h6>
+          <ul class="list-unstyled mb-3">
+            {% for dns in host_dns_evidence %}
+            <li class="text-muted mb-1">
+              <span class="badge bg-dark border border-secondary">{{ dns.evidence_type }}</span>
+              <code class="text-light">{{ dns.evidence_value }}</code>
+              <span class="ms-1 font-monospace">({{ dns.collected_at|date:"Y-m-d" }})</span>
+            </li>
+            {% endfor %}
+          </ul>
+          {% endif %}
+
+          {% if host_ct_evidence %}
+          <h6 class="text-warning fw-bold mb-1"><i class="bi bi-shield-lock me-1"></i>Certificate Transparency SAN Coverage</h6>
+          <ul class="list-unstyled mb-0">
+            {% for ct in host_ct_evidence %}
+            <li class="text-muted mb-1">
+              <span class="badge bg-dark border border-secondary">{{ ct.evidence_type }}</span>
+              <code class="text-light">{{ ct.evidence_value|truncatechars:40 }}</code>
+            </li>
+            {% endfor %}
+          </ul>
+          {% endif %}
+        </div>
+        {% else %}
+        <p class="text-muted small mb-0">No separate host-level DNS or CT records indexed for <code>{{ endpoint.hostname }}</code>.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- SECTION 10 & 11: Deprecation Evidence & Epistemic Uncertainty / Conflict Breakdown -->
+<div class="row g-4 mb-4">
+  <!-- Section 10: Historical Deprecation Evidence -->
+  <div class="col-lg-6">
+    <div class="card-dark h-100">
+      <div class="card-header d-flex align-items-center gap-2">
+        <span class="badge bg-secondary" style="font-size: 0.72rem;">SECTION 10</span>
+        <span class="fw-bold text-light">Historical Deprecation Evidence</span>
+      </div>
+      <div class="card-body p-3">
+        {% if reconciled.deprecation_evidence_details %}
+        <div class="p-3 rounded bg-dark border border-warning small">
+          <h6 class="text-warning fw-bold mb-2"><i class="bi bi-exclamation-triangle-fill me-1"></i>Deprecated Specification Record Found</h6>
+          <div><strong>Prior Inventory:</strong> <span class="text-light">{{ reconciled.deprecation_evidence_details.inventory_name }}</span> (v{{ reconciled.deprecation_evidence_details.inventory_version }})</div>
+          {% if reconciled.deprecation_evidence_details.deprecated_since %}
+          <div><strong>Deprecated Since:</strong> <span class="text-light">{{ reconciled.deprecation_evidence_details.deprecated_since }}</span></div>
+          {% endif %}
+        </div>
+        {% else %}
+        <p class="text-muted small mb-0">No historical deprecation records found in available catalog specifications.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <!-- Section 11: Conflicts & Epistemic Uncertainty Breakdown -->
+  <div class="col-lg-6">
+    <div class="card-dark h-100">
+      <div class="card-header d-flex align-items-center gap-2">
+        <span class="badge bg-warning text-dark" style="font-size: 0.72rem;">SECTION 11</span>
+        <span class="fw-bold text-light">Epistemic Uncertainty &amp; Conflict Breakdown</span>
+      </div>
+      <div class="card-body p-3">
+        <div class="row g-2 mb-3 text-center">
+          <div class="col-6">
+            <div class="p-2 rounded bg-dark border border-secondary">
+              <span class="text-muted small d-block">DS Conflict \(K\):</span>
+              <span class="font-monospace fw-bold {% if risk.ds_conflict_k >= 0.40 %}text-danger{% else %}text-light{% endif %}">
+                {{ risk.ds_conflict_k|floatformat:3|default:"0.000" }}
+              </span>
+            </div>
+          </div>
+          <div class="col-6">
+            <div class="p-2 rounded bg-dark border border-secondary">
+              <span class="text-muted small d-block">DS Uncertainty \(m(\Theta)\):</span>
+              <span class="font-monospace fw-bold text-light">
+                {{ risk.ds_uncertainty|floatformat:3|default:"0.100" }}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        {% if conflicting_evidence %}
+        <div class="alert alert-warning py-2 px-3 small mb-2">
+          <strong>Evidential Conflict Detected:</strong>
+          <ul class="mb-0 ps-3">
+            {% for c in conflicting_evidence %}
+            <li>{{ c }}</li>
+            {% endfor %}
+          </ul>
+        </div>
+        {% endif %}
+
+        {% if missing_info %}
+        <div class="p-2 rounded bg-dark border border-secondary small text-muted">
+          <strong>Missing Information:</strong>
+          <ul class="mb-0 ps-3">
+            {% for m in missing_info %}
+            <li>{{ m }}</li>
+            {% endfor %}
+          </ul>
+        </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- SECTION 12: Evidence Quality Assessment & Explainability Framework (Phase 2.6-A) -->
+<div class="row g-4 mb-4">
+  <div class="col-12">
+    <div class="card-dark">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <div class="d-flex align-items-center gap-2">
+          <span class="badge bg-success" style="font-size: 0.72rem;">SECTION 12</span>
+          <span class="fw-bold text-light">Evidence Quality Assessment &amp; Explainability Framework</span>
+        </div>
+        <div>
+          <span class="badge bg-dark border border-secondary text-info font-monospace">
+            Experimental Quality Indicator: {{ quality_indicator.indicator_score|floatformat:3|default:"0.000" }} / 1.000
+          </span>
+        </div>
+      </div>
+      <div class="card-body p-3">
+        <!-- Analytical Notice -->
+        <div class="alert alert-dark border border-secondary p-2 mb-3" style="background: rgba(15, 23, 42, 0.7); font-size: 0.80rem;">
+          <i class="bi bi-shield-check text-info me-1"></i>
+          <strong class="text-light">Methodological Independence:</strong>
+          This evidence quality indicator evaluates the freshness, provenance completeness, structural validity, and independence of observed evidence.
+          It is <strong>strictly isolated</strong> from the frozen Bayesian posterior and Dempster-Shafer belief engines, and does not alter lifecycle classifications.
+        </div>
+
+        <div class="row g-3 mb-3 text-center">
+          <div class="col-md-3 col-6">
+            <div class="p-2 rounded bg-dark border border-secondary h-100">
+              <span class="text-muted small d-block">Evidence Freshness:</span>
+              <span class="badge {% if freshness_analysis.freshness_category == 'VERY_FRESH' or freshness_analysis.freshness_category == 'FRESH' %}bg-success{% elif freshness_analysis.freshness_category == 'MODERATE' %}bg-info text-dark{% elif freshness_analysis.freshness_category == 'STALE' %}bg-warning text-dark{% else %}bg-secondary{% endif %} mt-1">
+                {{ freshness_analysis.freshness_category }}
+              </span>
+              <span class="text-muted d-block small mt-1 font-monospace">
+                {% if freshness_analysis.age_days != None %}{{ freshness_analysis.age_days|floatformat:1 }} days{% else %}Unknown{% endif %}
+              </span>
+            </div>
+          </div>
+          <div class="col-md-3 col-6">
+            <div class="p-2 rounded bg-dark border border-secondary h-100">
+              <span class="text-muted small d-block">Provenance Completeness:</span>
+              <span class="font-monospace fw-bold text-light fs-6 mt-1 d-block">
+                {{ quality_indicator.provenance_score|floatformat:2|default:"0.00" }} / 1.00
+              </span>
+              <span class="text-muted small">Audit Traceability</span>
+            </div>
+          </div>
+          <div class="col-md-3 col-6">
+            <div class="p-2 rounded bg-dark border border-secondary h-100">
+              <span class="text-muted small d-block">Source Independence:</span>
+              <span class="font-monospace fw-bold text-info fs-6 mt-1 d-block">
+                {{ dependency_analysis.independent_source_count }} Class{{ dependency_analysis.independent_source_count|pluralize:"es" }}
+              </span>
+              <span class="text-muted small">Penalty: {{ dependency_analysis.dependency_penalty|floatformat:2 }}</span>
+            </div>
+          </div>
+          <div class="col-md-3 col-6">
+            <div class="p-2 rounded bg-dark border border-secondary h-100">
+              <span class="text-muted small d-block">Contradiction State:</span>
+              <span class="badge {% if conflict_uncertainty.has_conflicts %}bg-warning text-dark{% else %}bg-success{% endif %} mt-1">
+                {% if conflict_uncertainty.has_conflicts %}{{ conflict_uncertainty.conflict_count }} Conflict{{ conflict_uncertainty.conflict_count|pluralize }}{% else %}Zero Conflicts{% endif %}
+              </span>
+              <span class="text-muted small d-block mt-1">Penalty: {{ conflict_uncertainty.conflict_penalty|floatformat:2 }}</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Audit Explanations & Notes -->
+        <div class="row g-3">
+          <div class="col-md-6">
+            <div class="p-2 rounded bg-dark border border-secondary h-100" style="font-size: 0.82rem;">
+              <strong class="text-light d-block mb-1"><i class="bi bi-clock-history me-1 text-primary"></i>Freshness Assessment:</strong>
+              <p class="text-muted mb-2">{{ freshness_analysis.explanation }}</p>
+              <strong class="text-light d-block mb-1"><i class="bi bi-diagram-3 me-1 text-info"></i>Dependency Analysis:</strong>
+              <p class="text-muted mb-0">{{ dependency_analysis.explanation }}</p>
+            </div>
+          </div>
+          <div class="col-md-6">
+            <div class="p-2 rounded bg-dark border border-secondary h-100" style="font-size: 0.82rem;">
+              <strong class="text-light d-block mb-1"><i class="bi bi-card-checklist me-1 text-success"></i>Quality Dimension Breakdown:</strong>
+              <ul class="mb-0 ps-3 text-muted">
+                {% for note in quality_indicator.audit_notes %}
+                <li>{{ note }}</li>
+                {% endfor %}
+              </ul>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% endblock %}

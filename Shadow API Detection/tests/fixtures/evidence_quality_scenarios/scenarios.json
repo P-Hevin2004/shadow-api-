@@ -1,0 +1,139 @@
+{
+  "benchmark_version": "2.6-A",
+  "dissertation_title": "Evidence Fusion for Shadow API Risk Scoring: A Comparative Evaluation of Bayesian and Dempster-Shafer Methods",
+  "scenarios": [
+    {
+      "id": "scenario_01_fresh_http",
+      "category": "freshness",
+      "source_type": "server_log",
+      "days_ago": 2.0,
+      "observed_at_present": true,
+      "expected_freshness_category": "VERY_FRESH",
+      "expected_min_freshness": 0.90,
+      "rationale": "Server access log from 2 days ago exhibits peak freshness"
+    },
+    {
+      "id": "scenario_02_historical_http",
+      "category": "freshness",
+      "source_type": "server_log",
+      "days_ago": 400.0,
+      "observed_at_present": true,
+      "expected_freshness_category": "HISTORICAL",
+      "expected_max_freshness": 0.20,
+      "rationale": "Observation from 400 days ago represents historical evidence"
+    },
+    {
+      "id": "scenario_03_missing_timestamp",
+      "category": "freshness",
+      "source_type": "wayback",
+      "days_ago": null,
+      "observed_at_present": false,
+      "expected_freshness_category": "UNDETERMINED",
+      "expected_flag": "missing_observed_at",
+      "rationale": "Missing timestamp must not be fabricated"
+    },
+    {
+      "id": "scenario_04_incomplete_pcap",
+      "category": "verification",
+      "source_type": "pcap",
+      "raw_metadata": { "is_truncated": true, "incomplete_stream": true },
+      "expected_verification_status": "INCOMPLETE",
+      "rationale": "Truncated PCAP stream must be tagged as INCOMPLETE"
+    },
+    {
+      "id": "scenario_05_dns_only",
+      "category": "verification",
+      "source_type": "dns",
+      "host": "api.example.com",
+      "expected_verification_status": "STRUCTURALLY_VALIDATED",
+      "is_active_allowed": false,
+      "rationale": "DNS A-record does not establish API route existence or activity"
+    },
+    {
+      "id": "scenario_06_ct_only",
+      "category": "verification",
+      "source_type": "ct_logs",
+      "host": "staging-api.example.com",
+      "expected_verification_status": "STRUCTURALLY_VALIDATED",
+      "is_active_allowed": false,
+      "rationale": "Certificate logs identify hostnames, not live endpoints"
+    },
+    {
+      "id": "scenario_07_js_only",
+      "category": "verification",
+      "source_type": "javascript",
+      "evidence_value": "/api/v1/users",
+      "expected_verification_status": "STRUCTURALLY_VALIDATED",
+      "is_active_allowed": false,
+      "rationale": "Client JS route must never be flagged as OBSERVED_IN_HTTP_TRAFFIC"
+    },
+    {
+      "id": "scenario_08_html_only",
+      "category": "verification",
+      "source_type": "html",
+      "evidence_value": "/api/v1/auth/login",
+      "expected_verification_status": "STRUCTURALLY_VALIDATED",
+      "is_active_allowed": false,
+      "rationale": "HTML form actions cannot prove active server execution"
+    },
+    {
+      "id": "scenario_09_har_pcap_duplicate",
+      "category": "dependency",
+      "sources": ["har", "pcap"],
+      "expected_dependency_detected": true,
+      "expected_dependency_type": "HAR_AND_PCAP_COUPLED_TELEMETRY",
+      "rationale": "HAR and PCAP recording same request share underlying network traffic"
+    },
+    {
+      "id": "scenario_10_multi_source_independent",
+      "category": "dependency",
+      "sources": ["server_log", "api_inventory", "ct_logs"],
+      "expected_independent_class_count": 3,
+      "expected_dependency_penalty": 1.0,
+      "rationale": "Distinct source families exhibit zero pipeline coupling"
+    },
+    {
+      "id": "scenario_11_conflicting_methods",
+      "category": "conflict",
+      "observed_methods": ["GET", "DELETE"],
+      "expected_has_conflicts": true,
+      "expected_conflict_type": "CONFLICTING_HTTP_METHODS",
+      "rationale": "Different sources observing contradictory methods on unparameterized route"
+    },
+    {
+      "id": "scenario_12_inventory_version_conflict",
+      "category": "conflict",
+      "has_traffic": true,
+      "is_deprecated_in_inventory": true,
+      "expected_has_conflicts": true,
+      "expected_conflict_type": "DEPRECATED_SPEC_YET_ACTIVE_TRAFFIC",
+      "rationale": "Active traffic observed on route documented as deprecated in spec"
+    },
+    {
+      "id": "scenario_13_stale_js_reference",
+      "category": "stale",
+      "source_type": "javascript",
+      "evidence_value": "/api/v0/orders",
+      "context": "/** @deprecated legacy v0 route */",
+      "expected_is_stale": true,
+      "rationale": "Deprecated v0 path marked with JSDoc tag"
+    },
+    {
+      "id": "scenario_14_missing_provenance",
+      "category": "provenance",
+      "source_url": "",
+      "source_record_id": "",
+      "raw_metadata": {},
+      "fingerprint": "",
+      "expected_max_provenance_score": 0.35,
+      "rationale": "Lack of URL, record ID, metadata, and fingerprint severely penalizes provenance"
+    },
+    {
+      "id": "scenario_15_malformed_evidence",
+      "category": "robustness",
+      "evidence_value": "///api///v1////%GG%ZZ///test",
+      "expected_sanitized": true,
+      "rationale": "Malformed percent encoding must be handled gracefully without exception"
+    }
+  ]
+}
